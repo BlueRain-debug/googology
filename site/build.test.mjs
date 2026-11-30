@@ -14,6 +14,32 @@ const paths = documentPaths(model);
 const file = (path) => new URL("." + path, output);
 const readPage = (path) => parseHTML(readFileSync(file(path + "index.html"), "utf8")).document;
 
+test("full-text search covers every document and the catalog retains mathematical shortcuts", () => {
+  const index = JSON.parse(readFileSync(file("/pagefind/pagefind-entry.json"), "utf8"));
+  assert.equal(index.languages.en.page_count, paths.size);
+  const catalog = JSON.parse(readFileSync(file("/search-catalog.json"), "utf8"));
+  assert.equal(catalog.revision, model.g.revision);
+  assert.ok(catalog.entries.some(item => item.title === "TREE(3)" && item.href === "/n/tree/3/"));
+  const tasks = [...model.claimedTasks, ...model.topOpen(200)];
+  assert.deepEqual(catalog.entries.filter(item => item.type === "Open").map(item => item.href),
+    tasks.map(task => publicHref(task.href, paths)));
+  assert.ok(catalog.entries.some(item => item.type === "Paper" && paths.has(item.href)));
+  assert.ok(readPage("/papers/").querySelector("main[data-pagefind-body]"));
+});
+
+test("the reading page loads its variable typefaces from its own build", () => {
+  const doc = readPage("/t/googol_lt_googolplex/");
+  const css = doc.querySelector('link[rel="stylesheet"][href^="/assets/"]').href;
+  const stylesheet = readFileSync(file(css), "utf8");
+  assert.ok(!doc.querySelector('link[href*="googleapis.com"], link[href*="gstatic.com"]'));
+  for (const font of ["Newsreader Variable", "IBM Plex Sans Variable", "JetBrains Mono Variable"]) assert.ok(stylesheet.includes(font));
+  const fonts = [...stylesheet.matchAll(/url\(["']?([^)'"]+\.woff2)["']?\)/g)];
+  assert.ok(fonts.length);
+  for (const [, url] of fonts) assert.ok(existsSync(new URL(url.replace(/^\//, ""), output)), url);
+  assert.match(readFileSync(file("/font-licenses.txt"), "utf8"), /SIL Open Font License/i);
+  assert.ok(doc.querySelector("main .code button[data-copy]"));
+});
+
 test("people and agents can find the same refinements and proposal forms", () => {
   const index = json("open.json"), open = readPage("/open/"), contribute = readPage("/contribute/");
   const weak = model.refinements();

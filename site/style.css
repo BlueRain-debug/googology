@@ -36,9 +36,9 @@
   --str: #17734a;
   --lit: #8a5200;
 
-  --serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --serif: "Newsreader Variable", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: "IBM Plex Sans Variable", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   color-scheme: light;
 }
 
@@ -488,9 +488,12 @@ dialog#search::backdrop { background: rgba(8, 9, 12, 0.5); backdrop-filter: blur
 dialog#search input { width: 100%; border: 0; border-bottom: 1px solid var(--line-2); background: transparent; color: inherit; font: 400 22px/1.2 var(--serif); padding: 18px 20px; outline: none; }
 dialog#search input::placeholder { color: var(--ink-3); }
 dialog#search ul { list-style: none; margin: 0; padding: 6px 0; max-height: min(56vh, 460px); overflow-y: auto; }
-dialog#search li a { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 9px 20px; text-decoration: none; }
+dialog#search li a { display: grid; grid-template-columns: 78px minmax(0, 1fr) fit-content(32%); gap: 3px 12px; align-items: baseline; padding: 9px 20px; text-decoration: none; }
 dialog#search li a .t { font: 400 18px/1.3 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-dialog#search li a code { background: none; color: var(--ink-3); font-size: 12px; }
+dialog#search li a code { background: none; color: var(--ink-3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+dialog#search a:has(.excerpt) .t { grid-column: 2 / -1; white-space: normal; line-height: 1.2; }
+dialog#search .excerpt { grid-column: 2 / -1; color: inherit; opacity: .8; font: 13px/1.4 var(--sans); overflow-wrap: anywhere; }
+dialog#search mark { color: inherit; background: transparent; font-weight: 600; text-decoration: underline; text-underline-offset: .15em; }
 dialog#search li[aria-selected="true"] a { background: var(--ink); color: var(--paper); }
 dialog#search li[aria-selected="true"] a .tag, dialog#search li[aria-selected="true"] a code { color: inherit; opacity: 0.75; }
 dialog#search .hint { display: flex; gap: 16px; padding: 10px 20px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-3); }

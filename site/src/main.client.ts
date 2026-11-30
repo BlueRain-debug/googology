@@ -1,79 +1,81 @@
+import "@fontsource-variable/ibm-plex-sans";
+import "@fontsource-variable/jetbrains-mono";
+import "@fontsource-variable/newsreader/standard.css";
+import "@fontsource-variable/newsreader/standard-italic.css";
 import "../style.css";
-import { createViews } from "../app.js";
-import { buildRegister } from "../register.js";
-import { displayPage, displayRevision, documentPaths, publicHref } from "../routes.js";
+import { setupSearch, type SearchEntry } from "./search";
+import type { RegisterData } from "./explorer";
 
-const theme = document.getElementById("theme")!;
-theme.addEventListener("click", () => {
+document.getElementById("theme")!.addEventListener("click", () => {
   const root = document.documentElement;
   const current = root.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   root.dataset.theme = current === "dark" ? "light" : "dark";
   try { localStorage.setItem("theme", root.dataset.theme); } catch {}
 });
 
-async function start() {
-  const asked = new URLSearchParams(location.search).get("graph");
-  const graph = asked && /^[\w-]+\.json$/.test(asked) ? asked : "graph.json";
-  const graphQuery = graph === "graph.json" ? "" : location.search;
+document.addEventListener("click", async event => {
+  const button = event.target instanceof Element && event.target.closest<HTMLButtonElement>("button[data-copy]");
+  if (!button || button.dataset.copying) return;
+  const text = button.dataset.copy || button.closest(".cmd, .code")?.querySelector("code")?.textContent;
+  if (!text) return;
+  const label = button.textContent;
+  button.dataset.copying = "true";
+  try { await navigator.clipboard.writeText(text); button.textContent = "Copied"; }
+  catch { button.textContent = "Select it"; }
+  setTimeout(() => { button.textContent = label; delete button.dataset.copying; }, 1500);
+});
+
+const requested = new URLSearchParams(location.search).get("graph");
+const graph = requested && /^[\w-]+\.json$/.test(requested) ? requested : "graph.json";
+const graphQuery = graph === "graph.json" ? "" : location.search;
+let explorer: Promise<{ searchEntries(): SearchEntry[] }> | undefined;
+let currentCatalog: (() => SearchEntry[]) | undefined;
+function readGraph(): Promise<RegisterData> {
   const read = async (file: string) => {
     const response = await fetch("/" + file);
     if (!response.ok) throw new Error(`${file} could not be read (${response.status})`);
     return response.json();
   };
   const extra = (file: string) => graphQuery ? null : read(file).catch(() => null);
-  const [g, credits, wanted, reviews, handoffs, papers] = await Promise.all([
-    read(graph), extra("credits.json"), extra("wanted.json"), extra("source-reviews.json"), extra("handoffs.json"), extra("papers.json"),
-  ]);
-  const model = buildRegister(g, credits, wanted, reviews, handoffs, papers);
-  const paths = documentPaths(model);
-  const href = (value: string) => publicHref(value, paths, graphQuery);
-  const navigate = (to: string) => {
-    if (new URL(to, location.href).href !== location.href) history.pushState(null, "", to);
-    render(true);
-  };
-  const { pageView, setupSearch } = createViews({ document, model, origin: location.origin, href, navigate });
-  let lastURL: string;
-  function render(scrolling: boolean) {
-    lastURL = location.href;
-    const view = pageView(location.hash.startsWith("#/") ? location.hash : location.pathname);
-    const apply = () => {
-      displayPage(document, view);
-      const anchor = view.anchor && document.getElementById(view.anchor);
-      if (anchor) anchor.scrollIntoView();
-      else if (scrolling) window.scrollTo(0, 0);
-    };
-    if (scrolling && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      document.startViewTransition(apply).ready.catch(() => {});
-    } else apply();
-  }
-
-  setupSearch();
-  displayRevision(document, g.revision);
-  // Header and footer are static HTML. Carry a local test graph through their links too.
-  for (const link of document.querySelectorAll<HTMLAnchorElement>("header.bar a, footer a")) {
-    if (graphQuery && paths.has(link.pathname) && link.origin === location.origin) {
-      link.href = href("#" + link.pathname);
-    }
-  }
-  document.addEventListener("click", (event) => {
-    const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>("a[href]");
-    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
-        event.shiftKey || event.altKey || link.target || link.hasAttribute("download")) return;
-    if (link.origin !== location.origin || link.search !== graphQuery) return;
-    if (!(link.pathname === "/" && link.hash.startsWith("#/")) && (link.hash || !paths.has(link.pathname))) return;
-    event.preventDefault();
-    navigate(link.href);
-  });
-  const restore = () => { if (location.href !== lastURL) render(true); };
-  window.addEventListener("popstate", restore);
-  window.addEventListener("hashchange", restore);
-  render(false);
+  return Promise.all([read(graph), extra("credits.json"), extra("wanted.json"),
+    extra("source-reviews.json"), extra("handoffs.json"), extra("papers.json")]);
+}
+function connectExplorer() {
+  return explorer ??= Promise.all([import("./explorer"), readGraph()]).then(([module, data]) => {
+    const ready = module.startExplorer(graphQuery, data);
+    currentCatalog = ready.searchEntries;
+    return ready;
+  }).catch(error => { explorer = undefined; throw error; });
 }
 
-start().catch((error) => {
-  const message = document.createElement("p");
-  message.id = "error";
-  message.setAttribute("role", "alert");
-  message.textContent = `Interactive comparisons could not be loaded. ${error.message}`;
-  document.getElementById("app")!.prepend(message);
+setupSearch(async () => {
+  if (currentCatalog) return currentCatalog();
+  if (!graphQuery && !import.meta.env.DEV) {
+    try {
+      const response = await fetch("/search-catalog.json");
+      if (response.ok) {
+        const { revision, entries } = await response.json();
+        if ((revision || "") === document.querySelector<HTMLMetaElement>('[name="googology-revision"]')?.content) return entries;
+      }
+    } catch { /* The explorer can reconstruct the catalog from the public graph. */ }
+  }
+  return (await connectExplorer()).searchEntries();
+}, !graphQuery);
+
+function enableControls() {
+  connectExplorer().catch(error => {
+    if (document.getElementById("error")) return;
+    const message = document.createElement("p");
+    message.id = "error";
+    message.setAttribute("role", "alert");
+    message.textContent = "Interactive comparisons could not be loaded. " + error.message;
+    document.getElementById("app")!.prepend(message);
+  });
+}
+
+// Reading, native navigation and copy buttons work directly on the prerendered HTML.
+if (graphQuery || location.hash.startsWith("#/") ||
+    document.querySelector("#app :is(input, select, textarea, button:not([data-copy]), .matrix)")) enableControls();
+window.addEventListener("hashchange", () => {
+  if (!explorer && location.hash.startsWith("#/")) enableControls();
 });

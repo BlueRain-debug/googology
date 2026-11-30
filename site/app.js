@@ -1,3 +1,4 @@
+import { fold, formatNotation } from "./notation.js";
 import { createPaperPages } from "./paper-pages.js";
 import * as researchHandoffs from "./handoffs.js";
 import { REPO, leanExpr, leanName, proposalLinks, refinementGoals, short } from "./register.js";
@@ -60,27 +61,7 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
   // Running text from a docstring: arrows and long numerals are set as in names, identifiers are left alone.
   const doc = (text) => nm(text, false);
 
-  // Notation. Arrows are drawn by CSS, an underscore sets a subscript, and a long numeral is
-  // set in groups of three. The text itself is unchanged, so copying a name gives it back.
-  function nm(text, subs = true) {
-    const s = String(text), out = [];
-    const re = subs ? /([\u2190-\u21ff]+)|_(\{[^}]*\}|[A-Za-z0-9]+)|(\d{5,})/g : /((?:[\u2190-\u21ff] ?)*[\u2190-\u21ff])|(\t)|(\d{5,})/g;
-    let last = 0, m;
-    while ((m = re.exec(s))) {
-      if (m.index > last) out.push(s.slice(last, m.index));
-      if (m[1]) out.push(el("span", { class: "arr" }, [...m[1].replace(/ /g, "")].map((ch) => (ch === "↑" ? el("i", {}, ch) : ch))));
-      else if (m[2]) out.push(el("sub", {}, m[2].replace(/[{}]/g, "")));
-      else {
-        const d = m[3], first = d.length % 3 || 3;
-        const groups = [d.slice(0, first)];
-        for (let i = first; i < d.length; i += 3) groups.push(d.slice(i, i + 3));
-        out.push(el("span", { class: d.length > 18 ? "dg long" : "dg" }, groups.map((x) => el("span", {}, x))));
-      }
-      last = re.lastIndex;
-    }
-    if (last < s.length) out.push(s.slice(last));
-    return out;
-  }
+  const nm = (text, subs = true) => formatNotation(document, text, subs);
 
   const STATUS = { proved: "Proved in Lean", claimed: "Claimed, not proved", open: "Open", nonstandard: "Non-standard axiom" };
   const status = (s, text) => el("span", { class: "st " + s }, text || STATUS[s] || s);
@@ -89,21 +70,15 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
   const sheet = (label, ...children) => el("section", { class: "sheet" }, label ? tag(label) : null, children);
   const sec = (no, title, note, first) => el("header", { class: "sec" + (first ? " first" : "") }, el("span", { class: "no" }, no ? "§ " + no : ""), el("h2", {}, title), note ? el("p", {}, note) : null);
 
-  function copyButton(text, label) {
-    const btn = el("button", { type: "button" }, label);
-    btn.addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; } catch { btn.textContent = "Select it"; }
-      setTimeout(() => (btn.textContent = label), 1500);
-    });
-    return btn;
-  }
-  const cmdLine = (text, label = "Copy") => el("div", { class: "cmd" }, el("code", {}, text), copyButton(text, label));
+  // An empty data-copy takes its text from the adjacent command or code block.
+  const copyButton = (text, label) => el("button", { type: "button", "data-copy": text ?? "" }, label);
+  const cmdLine = (text, label = "Copy") => el("div", { class: "cmd" }, el("code", {}, text), copyButton(null, label));
 
   // A small highlighter for Lean. `sorry` stands out: it is the hole a contributor fills.
   const LEAN = /(\/-[\s\S]*?-\/|--[^\n]*)|(@\[[^\]]*\])|("(?:[^"\\]|\\.)*")|\b(sorry)\b|\b(theorem|lemma|def|noncomputable|abbrev|instance|structure|inductive|namespace|open|import|by|fun|match|with|where|if|then|else|show|from|have|let|in|at|do|example|variable|section|end)\b|\b(\d[\d_]*)\b/g;
   const SHELL = /(#[^\n]*)/g;
   function highlight(code, lang) {
-    const out = el("code"), src = String(code).replace(/\s+$/, "");
+    const out = el("code"), src = String(code);
     const re = lang === "lean" ? LEAN : SHELL, cls = lang === "lean" ? [null, "t-com", "t-at", "t-str", "t-sorry", "t-kw", "t-num"] : [null, "t-com"];
     re.lastIndex = 0;
     let last = 0, m;
@@ -119,7 +94,7 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
   function codeBlock(code, { lang = "lean", caption, href } = {}) {
     const label = caption || (lang === "lean" ? "Lean 4" : "Shell");
     return el("div", { class: "code" },
-      el("div", { class: "cap" }, href ? el("a", { class: "tag", href, rel: "noopener" }, label + " ↗") : tag(label), copyButton(String(code), "Copy")),
+      el("div", { class: "cap" }, href ? el("a", { class: "tag", href, rel: "noopener" }, label + " ↗") : tag(label), copyButton(null, "Copy")),
       el("pre", {}, highlight(code, lang)));
   }
 
@@ -1554,64 +1529,22 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
 
   // ---------- search ----------
 
-  function setupSearch() {
-    const dlg = document.getElementById("search"), input = dlg.querySelector("input"), ul = dlg.querySelector("ul");
-    const fold = M.fold;
-    // The index is made when the search is first opened. It holds the numbers, the theorems, the
-    // claims and the open pairs worth the most; the open pairs of one number are on its own page.
-    let items = null;
-    const byName = new Map();
-    const index = () => {
-      items = [];
-      for (const h of M.g.heads) items.push({ type: h.kind === "fn" ? "Function" : "Number", title: h.title, sub: short(h.decl), href: headHref(h.decl), hay: fold(`${h.title} ${h.decl} ${plain(h.doc)}`) });
-      for (const n of M.nums) {
-        if (n.natArg != null) items.push({ type: "Number", title: n.title, sub: short(n.head), href: nodeHref(n), hay: fold(n.title + " " + n.id) });
-      }
-      for (const item of items) byName.set(fold(item.title), item);
-      for (const paper of M.papers) items.push({ type: "Paper", title: paper.title, sub: paper.authors + " · " + paper.year,
-        href: "#/papers/" + paper.id, hay: fold([paper.title, paper.authors, paper.year, paper.venue, ...paper.passages.map((p) => p.at)].join(" ")) });
-      for (const p of M.credits.people) items.push({ type: "Person", title: "@" + p.login, sub: count(p.theorems + p.numbers + p.claims + (p.lemmas || 0) + (p.reviews || 0) + (p.handoffs || 0), "contribution"), href: personHref(p.login), hay: fold(p.login) });
-      for (const p of M.research) for (const n of p.handoffs) items.push({ type: "Handoff", title: n.title, sub: p.title, href: n.page, hay: fold(p.title + " " + n.title + " " + n.finding) });
-      for (const p of M.research) items.push({ type: "Research", title: p.title, sub: "research plan", href: researchHref(p.name), hay: fold(p.title + " research " + p.name) });
-      for (const w of M.wanted) items.push({ type: "Wanted", title: w.title, sub: "no definition yet", href: "#/open/wanted", hay: fold(`${w.title} ${w.name} ${w.about}`) });
-      for (const f of M.families) items.push({ type: "Family", title: f.title, sub: f.key, href: `#/numbers/${enc(f.key)}`, hay: fold(`${f.title} ${f.module} ${plain(f.about)}`) });
-      for (const t of [...M.claimedTasks, ...M.topOpen(200)]) { const title = `${M.name(t.A)} ${relSym(t)} ${M.name(t.B)}`; items.push({ type: "Open", title, sub: t.kind === "claimed" ? "claimed" : "not compared", href: t.href, hay: fold(title + " open vs") }); }
-      for (const e of M.g.edges) items.push({ type: e.status === "proved" ? "Theorem" : "Claim", title: edgeText(e), sub: short(e.decl), href: theoremHref(e.decl), hay: fold(`${edgeText(e)} ${e.decl} ${plain(e.doc)}`) });
-    };
-    let shown = [], at = 0;
-    const draw = () => {
-      const ts = terms(input.value);
-      const exact = byName.get(fold(input.value.trim()));
-      shown = exact ? [exact] : [];
-      for (const x of items) {
-        if (x !== exact && ts.every((t) => x.hay.includes(t))) shown.push(x);
-        if (shown.length === 12) break;
-      }
-      at = 0;
-      ul.replaceChildren(...(shown.length
-        ? shown.map((x, i) => el("li", { role: "option", "aria-selected": i === 0 ? "true" : "false" }, el("a", { href: x.href }, tag(x.type), el("span", { class: "t" }, nm(x.title)), el("code", {}, x.sub))))
-        : [el("li", {}, el("p", { class: "none muted" }, "Nothing by that name. If it is a number that belongs here, you can add it."))]));
-    };
-    const move = (d) => {
-      if (!shown.length) return;
-      at = (at + d + shown.length) % shown.length;
-      [...ul.children].forEach((li, i) => li.setAttribute("aria-selected", i === at ? "true" : "false"));
-      ul.children[at].scrollIntoView({ block: "nearest" });
-    };
-    const open = () => { if (dlg.open) return; if (!items) index(); input.value = ""; draw(); dlg.showModal(); input.focus(); };
-    input.addEventListener("input", draw);
-    input.addEventListener("keydown", (ev) => {
-      if (ev.key === "ArrowDown") { ev.preventDefault(); move(1); }
-      else if (ev.key === "ArrowUp") { ev.preventDefault(); move(-1); }
-      else if (ev.key === "Enter" && shown[at]) { ev.preventDefault(); navigate(href(shown[at].href)); dlg.close(); }
-    });
-    ul.addEventListener("click", (ev) => { if (ev.target.closest("a")) dlg.close(); });
-    dlg.addEventListener("click", (ev) => { if (ev.target === dlg) dlg.close(); });
-    document.getElementById("search-open").addEventListener("click", open);
-    document.addEventListener("keydown", (ev) => {
-      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || "");
-      if ((ev.key === "/" && !typing && !ev.metaKey && !ev.ctrlKey) || ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "k")) { ev.preventDefault(); open(); }
-    });
+  function searchEntries() {
+    const items = [];
+    for (const h of M.g.heads) items.push({ type: h.kind === "fn" ? "Function" : "Number", title: h.title, sub: short(h.decl), href: headHref(h.decl), hay: fold(`${h.title} ${h.decl} ${plain(h.doc)}`) });
+    for (const n of M.nums) {
+      if (n.natArg != null) items.push({ type: "Number", title: n.title, sub: short(n.head), href: nodeHref(n), hay: fold(n.title + " " + n.id) });
+    }
+    for (const paper of M.papers) items.push({ type: "Paper", title: paper.title, sub: paper.authors + " · " + paper.year,
+      href: "#/papers/" + paper.id, hay: fold([paper.title, paper.authors, paper.year, paper.venue, ...paper.passages.map((p) => p.at)].join(" ")) });
+    for (const p of M.credits.people) items.push({ type: "Person", title: "@" + p.login, sub: count(p.theorems + p.numbers + p.claims + (p.lemmas || 0) + (p.reviews || 0) + (p.handoffs || 0), "contribution"), href: personHref(p.login), hay: fold(p.login) });
+    for (const p of M.research) for (const n of p.handoffs) items.push({ type: "Handoff", title: n.title, sub: p.title, href: n.page, hay: fold(p.title + " " + n.title + " " + n.finding) });
+    for (const p of M.research) items.push({ type: "Research", title: p.title, sub: "research plan", href: researchHref(p.name), hay: fold(p.title + " research " + p.name) });
+    for (const w of M.wanted) items.push({ type: "Wanted", title: w.title, sub: "no definition yet", href: "#/open/wanted", hay: fold(`${w.title} ${w.name} ${w.about}`) });
+    for (const f of M.families) items.push({ type: "Family", title: f.title, sub: f.key, href: `#/numbers/${enc(f.key)}`, hay: fold(`${f.title} ${f.module} ${plain(f.about)}`) });
+    for (const t of [...M.claimedTasks, ...M.topOpen(200)]) { const title = `${M.name(t.A)} ${relSym(t)} ${M.name(t.B)}`; items.push({ type: "Open", title, sub: t.kind === "claimed" ? "claimed" : "not compared", href: t.href, hay: fold(title + " open vs") }); }
+    for (const e of M.g.edges) items.push({ type: e.status === "proved" ? "Theorem" : "Claim", title: edgeText(e), sub: short(e.decl), href: theoremHref(e.decl), hay: fold(`${edgeText(e)} ${e.decl} ${plain(e.doc)}`) });
+    return items.map(item => ({ ...item, href: href(item.href) }));
   }
 
   function pageView(path) {
@@ -1645,5 +1578,5 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
     creditOf, commitLink, toolOf, copyButton, notFound,
   });
   const { numberPapers, papersPage } = createPaperPages({ M, el, nm, pageHead, sheet, notFound });
-  return { pageView, setupSearch };
+  return { pageView, searchEntries };
 }

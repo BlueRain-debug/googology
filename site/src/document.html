@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Googology: large numbers, compared by proof</title>
 <meta name="description" content="Prove a comparison of large numbers. Earn a citable first proof, trace the bounds it improved, and see who built on it.">
-<meta property="og:title" content="Googology: large numbers, compared by proof">
+<meta property="og:title" content="Googology: large numbers, compared by proof" data-pagefind-meta="title[content]">
 <meta property="og:description" content="Open comparisons, the people who first proved them here, and the evidence behind every result.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#f3f0e8" media="(prefers-color-scheme: light)">
@@ -16,9 +16,6 @@
   // Applied before the first paint, so that a chosen theme does not flash.
   try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap">
 <!--void-head-->
 </head>
 <body>
@@ -51,7 +48,7 @@
     </div>
   </div>
 </header>
-<main class="wrap" id="app"></main>
+<main class="wrap" id="app" data-pagefind-body></main>
 <footer class="foot">
   <div class="wrap">
     <p class="colophon">Every number and every comparison is drawn from <a href="/graph.json">graph.json</a>, which the Lean library writes after it has checked every proof.<span id="source-version"></span></p>
@@ -71,7 +68,7 @@
   </div>
 </footer>
 <dialog id="search" aria-label="Search">
-  <input type="search" placeholder="Search numbers, papers, theorems…" autocomplete="off" spellcheck="false" aria-controls="search-results">
+  <input type="search" role="combobox" aria-label="Search the register" aria-expanded="true" aria-autocomplete="list" placeholder="Search names, proofs and paper passages…" autocomplete="off" spellcheck="false" aria-controls="search-results">
   <ul id="search-results" role="listbox"></ul>
   <div class="hint"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></div>
 </dialog>

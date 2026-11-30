@@ -118,8 +118,17 @@ file grows with the number of theorems and not with the number of pairs.
 [Void](https://void.cloud/) renders the register from the checked Lean graph at build time.
 Numbers, function values, theorems, families and research records have their own HTML pages.
 For example, [/n/tree/3/](https://googology.org/n/tree/3/) can be read with JavaScript disabled.
-The browser adds search, filters and interactive comparisons. Existing `#/` links still open
-the same entries. Pairs and scale intervals are computed on demand.
+Theorem and paper pages open with their HTML and locally hosted Fontsource variable fonts.
+Copying a proof or searching from these pages does not load the comparison graph. Pages with
+interactive controls load the explorer and its data in parallel. Existing `#/` links still
+open the same entries. Pairs and scale intervals are computed on demand.
+
+Press `/` to search. Exact names such as `TREE(3)` open their register entry.
+[Pagefind](https://pagefind.app/) searches the text of proofs and cited paper passages and
+shows the matching words in context. Its WebAssembly engine and index chunks load on the
+first text query. The build regenerates the index from the published HTML, and the catalog
+of names and open comparisons from the same edition. A local test graph uses its own catalog.
+Run the build again after editing a passage to refresh the full-text index used by the dev server.
 
 Use Node 24.22 or later in the 24.x line, or Node 26.12 or newer.
 
