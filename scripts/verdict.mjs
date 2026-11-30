@@ -61,8 +61,9 @@ for (const h of newHeads) {
   else person.push(`It defines ${code(short(h.decl))} (${h.title}), which is on the list of wanted numbers. A person reads the definition against its source${w.source ? `: ${w.source}` : ""}.`);
   if (w && w.kind && w.kind !== h.kind) notes.push(`The list expects ${code(w.name)} to be a ${w.kind === "fn" ? "function" : "number"}, and the definition is a ${h.kind === "fn" ? "function" : "number"}.`);
 }
-// Taking a number off the list goes with defining it. Any other change to the list is a proposal.
-if (files.includes(WANTED) && !(newHeads.length && newHeads.every((h) => onList.has(short(h.decl))))) person.push("It changes the list of wanted numbers. A person decides which numbers get a place.");
+// The list is not edited by a pull request that defines a number: the site drops an entry once
+// its number is defined. A change to the list is a proposal.
+if (files.includes(WANTED)) person.push("It changes the list of wanted numbers. A person decides which numbers get a place.");
 for (const h of base.heads) {
   const now = headsH.get(h.decl);
   if (!now) person.push(`It removes the definition ${code(short(h.decl))}.`);

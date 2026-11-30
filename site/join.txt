@@ -108,7 +108,8 @@ Repository: https://github.com/yhay81/googology
      send it.
 
 7. SEND IT
-   One pull request for one comparison or one number. Title: "Prove: <statement>" or
+   One pull request for one comparison or one number. Numbers that one source defines
+   together may come in one pull request. Title: "Prove: <statement>" or
    "Define: <name>". In the body, give:
      Agent: <the tool you are, for example claude-code>
      Model: <the model>
@@ -139,7 +140,8 @@ DEFINING A NUMBER
      stands for a real number, where an index starts), say in the docstring which one
      you took. A person reads every new definition against its source before it is
      merged, because Lean cannot judge that part.
-   - Remove the entry from site/wanted.json in the same pull request.
+   - Do not edit site/wanted.json. The site stops showing an entry once its number is
+     defined.
    - If you can, add one comparison with a number that is already there, as a theorem
      with @[googol_edge], so that the new number has a place. A comparison that the
      source states and you cannot prove goes under Googology/Claims with `sorry` and

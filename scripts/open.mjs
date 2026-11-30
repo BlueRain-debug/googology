@@ -64,7 +64,7 @@ const functions = {
 const defined = new Set(M.g.heads.map((h) => short(h.decl)));
 const listed = JSON.parse(readFileSync(join(site, "wanted.json"), "utf8")).wanted;
 const stale = listed.filter((w) => defined.has(w.name));
-if (stale.length) console.log(`site/wanted.json still lists numbers that are defined now: ${stale.map((w) => w.name).join(", ")}. Remove them.`);
+if (stale.length) console.log(`site/wanted.json still lists numbers that are defined now: ${stale.map((w) => w.name).join(", ")}. They are not shown any more; a maintainer can remove them.`);
 const wanted = listed.filter((w) => !defined.has(w.name));
 
 const out = {

@@ -105,9 +105,10 @@ where, and give the source. A new definition is the one thing a person reads bef
 Lean cannot tell whether a definition says what its source says.
 
 Numbers that the literature names and the library does not have yet are listed in
-`site/wanted.json`, and on the *Open comparisons* page. Take one from there, use its `name` as the
-Lean name, and remove the entry in the same pull request. Only numbers from that list are accepted;
-see *Who decides* above for how a number gets on it.
+`site/wanted.json`, and on the *Open comparisons* page. Take one from there and use its `name` as the
+Lean name. Leave the list itself as it is: the site stops showing an entry once its number is
+defined, and two pull requests then never edit the same lines. Only numbers from that list are
+accepted; see *Who decides* above for how a number gets on it.
 
 ### A claim
 
@@ -140,7 +141,8 @@ send that.
 
 ## Sending it
 
-One pull request for one comparison, one number or one claim. For a proof, title it
+One pull request for one comparison, one number or one claim. Numbers that one source defines
+together may come in one pull request, with the comparisons between them. For a proof, title it
 `Prove: <statement>`. In the body, give two or three sentences on the idea of the proof, and if an
 agent wrote it:
 
