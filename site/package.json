@@ -1,0 +1,18 @@
+{
+  "name": "googology-site",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^24.22.0 || >=26.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node --test build.test.mjs",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "linkedom": "0.18.15",
+    "vite": "8.4.0",
+    "void": "1.12.2"
+  }
+}

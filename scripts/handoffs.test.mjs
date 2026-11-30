@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import handoffs from "../site/handoffs.js";
+import * as handoffs from "../site/handoffs.js";
 
 const notes = JSON.parse(readFileSync(new URL("../site/handoffs.json", import.meta.url)));
 const plans = [{ name: "tree", stages: [{ id: "model" }] }, { name: "sscg", stages: [{ id: "finite" }] }];

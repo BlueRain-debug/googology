@@ -9,16 +9,21 @@ import { checkPublication } from "./verify-site.mjs";
 const revision = "a".repeat(40);
 const origin = "https://example.org/";
 
-test("publication requires the expected revision in every generated index", async () => {
+const pageResponse = (sha) => new Response(`<meta name="googology-revision" content="${sha}">`);
+
+test("publication requires the expected revision in the HTML and every generated index", async () => {
   const seen = [];
   await checkPublication(origin, revision, async (url) => {
     seen.push(url.pathname);
     assert.equal(url.search, "");
-    return Response.json({ revision });
+    return url.pathname.endsWith(".json") ? Response.json({ revision }) : pageResponse(revision);
   });
-  assert.deepEqual(seen.sort(), ["/credits.json", "/graph.json", "/open.json"]);
+  assert.deepEqual(seen.sort(), ["/", "/credits.json", "/graph.json", "/n/googol/", "/open.json"]);
   await assert.rejects(checkPublication(origin, revision, async (url) =>
-    Response.json({ revision: url.pathname === "/open.json" ? "b".repeat(40) : revision })), /open.json/);
+    url.pathname.endsWith(".json") ? Response.json({ revision: url.pathname === "/open.json" ? "b".repeat(40) : revision })
+      : pageResponse(revision)), /open.json/);
+  await assert.rejects(checkPublication(origin, revision, async (url) =>
+    url.pathname.endsWith(".json") ? Response.json({ revision }) : pageResponse("b".repeat(40))), /expected/);
 });
 
 test("a legacy export or an HTTP error cannot confirm publication", async () => {
@@ -36,6 +41,17 @@ test("staging uses committed assets and rejects indexes from a different revisio
   mkdirSync(join(root, "scripts"));
   copyFileSync(new URL("./stage-site.sh", import.meta.url), stage);
   writeFileSync(join(site, "app.js"), "committed");
+  const pkg = { name: "stage-test", private: true, version: "0.0.0", scripts: { build: "node build.mjs" } };
+  writeFileSync(join(site, "package.json"), JSON.stringify(pkg));
+  writeFileSync(join(site, "package-lock.json"), JSON.stringify({
+    name: pkg.name, version: pkg.version, lockfileVersion: 3, requires: true,
+    packages: { "": { name: pkg.name, version: pkg.version } },
+  }));
+  writeFileSync(join(site, "build.mjs"), `
+    import { mkdirSync, copyFileSync } from "node:fs";
+    mkdirSync("dist/client", { recursive: true });
+    copyFileSync("app.js", "dist/client/index.html");
+    copyFileSync("graph.json", "dist/client/graph.json");`);
   writeFileSync(join(root, "wrangler.jsonc"), "{}");
   git("init", "-q");
   git("add", ".");
@@ -48,8 +64,11 @@ test("staging uses committed assets and rejects indexes from a different revisio
   }
   const staging = join(root, "release");
   execFileSync("sh", [stage, sha, staging]);
-  assert.equal(readFileSync(join(staging, "site/app.js"), "utf8"), "committed");
-  assert.equal(existsSync(join(staging, "site/experiment.json")), false);
+  assert.equal(readFileSync(join(staging, "site/dist/client/index.html"), "utf8"), "committed");
+  assert.equal(JSON.parse(readFileSync(join(staging, "site/dist/client/graph.json"))).revision, sha);
+  for (const path of ["site/dist/client/experiment.json", "site/app.js", "site/node_modules"]) {
+    assert.equal(existsSync(join(staging, path)), false);
+  }
   writeFileSync(join(site, "credits.json"), JSON.stringify({ revision: null }));
   assert.throws(() => execFileSync("sh", [stage, sha, join(root, "incomplete")], { stdio: "pipe" }), /credits.json/);
 });

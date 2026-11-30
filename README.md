@@ -35,7 +35,7 @@ To contribute, read [CONTRIBUTING.md](CONTRIBUTING.md). An AI agent can be point
 | `Googology/Catalog` | Nodes and proved edges |
 | `Googology/Claims` | Edges stated in the literature and not yet proved here (`sorry`, with a source) |
 | `scripts` | The checker, the export, the list of open comparisons and the deploy script |
-| `site` | The web site: static files that read `graph.json`. `model.js` works out the order, `app.js` draws the pages |
+| `site` | The Void site. `model.js` computes the order and `app.js` draws the same pages at build time and in the browser |
 
 ## Registering nodes and edges
 
@@ -114,12 +114,17 @@ file grows with the number of theorems and not with the number of pairs.
 
 ## The site
 
-`site/` is a static page with no build step and no dependencies. It draws everything from
-`graph.json`.
+[Void](https://void.cloud/) renders the register from the checked Lean graph at build time.
+Numbers, function values, theorems, families and research records have their own HTML pages.
+For example, [/n/tree/3/](https://googology.org/n/tree/3/) can be read with JavaScript disabled.
+The browser adds search, filters and interactive comparisons. Existing `#/` links still open
+the same entries. Pairs and scale intervals are computed on demand.
+
+Use Node 24.22 or later in the 24.x line, or Node 26.12 or newer.
 
 ```
 ./scripts/build-site.sh
-python3 -m http.server 8765 --directory site
+npm --prefix site run dev -- --port 8765
 ```
 
 `build-site.sh` builds the library and writes `site/graph.json`, and from it `site/open.json`: what
@@ -133,7 +138,8 @@ contributors. The Home page forecasts the impact of a comparison using the curre
 The mathematical values stay symbolic. The names and sizes of today's examples place no ceiling
 on the next contribution. Literal arguments above the JavaScript safe integer limit are exported
 as exact decimal strings.
-The three generated indexes use the same revision. The repository tracks the research inputs in
+Void writes the HTML, bundled assets and public data to `site/dist/client/`.
+You can serve this directory with any static HTTP server. The three generated indexes use the same revision. The repository tracks the research inputs in
 `site/wanted.json`, `site/source-reviews.json` and `site/handoffs.json`.
 
 ### Many numbers
@@ -166,7 +172,7 @@ To see the site with more numbers than the library has, make a synthetic graph a
 
 ```
 node scripts/stress-graph.mjs 10000 > site/stress.json
-python3 -m http.server 8765 --directory site      # open /?graph=stress.json
+npm --prefix site run dev -- --port 8765          # open /?graph=stress.json
 ```
 
 The site works out the order in the browser, with one bit per pair of numbers. That is fast up to
@@ -190,13 +196,13 @@ Line style carries the status everywhere: solid for proved, dashed for claimed, 
 
 ## Deploying to Cloudflare
 
-The site is at <https://googology.org>. `site/` is served as the static assets of a Cloudflare
-Worker; the configuration, with the domain, is in `wrangler.jsonc`.
+The site is at <https://googology.org>. Cloudflare Workers serves the static files in
+`site/dist/client/`; the configuration, with the domain, is in `wrangler.jsonc`.
 
 A push to `main` checks the Lean library, builds the site's indexes and tests them. With the
 Cloudflare secrets configured, a separate job publishes the checked files, then reads
 `graph.json`, `open.json` and `credits.json` back from the public domain. Publication is
-confirmed when all three contain the expected Git commit in `revision`. The site's source
+confirmed when both the home and Googol pages and all three indexes identify the expected Git commit. The site's source
 links use that exact commit, so a theorem can be cited even after its file changes.
 
 Each published edition has a [signed archive](https://github.com/yhay81/googology/releases)
@@ -222,8 +228,9 @@ npx wrangler login
 ./scripts/deploy-site.sh
 ```
 
-The manual command checks the committed checkout and verifies the public revision after
-uploading. For a preview of local edits use `./scripts/build-site.sh`; its indexes have
+The manual command checks Lean, verifies the signed archive for the commit, and builds the
+pages from its exact indexes. After upload it verifies the public revision.
+For a preview of local edits use `./scripts/build-site.sh`. Its indexes have
 `revision: null` while the checkout has uncommitted changes.
 
 ## License

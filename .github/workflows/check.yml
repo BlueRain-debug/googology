@@ -26,6 +26,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.1
+          cache: npm
+          cache-dependency-path: site/package-lock.json
 
       # The checker itself is not something a proof may change. A pull request that touches it is
       # still checked, and is marked so that a person reads that part before merging.

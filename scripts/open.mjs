@@ -5,17 +5,19 @@
 // open pairs, with the comparisons that each possible direction settles. The file holds a
 // shortlist of at most a few hundred tasks; "counts" says how many there are in all.
 import { readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { buildModel } from "../site/model.js";
+import { proofBriefs } from "../site/briefs.js";
+import { sourceReviewStates } from "../site/source-review.js";
+import { researchProjects } from "../site/research.js";
+import * as handoffs from "../site/handoffs.js";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const site = join(dirname(fileURLToPath(import.meta.url)), "..", "site");
-const { buildModel } = createRequire(import.meta.url)(join(site, "model.js"));
 const M = buildModel(JSON.parse(readFileSync(join(site, "graph.json"), "utf8")));
 
 const LIMIT = 300;
 const SITE = "https://googology.org/";
-const { proofBriefs } = createRequire(import.meta.url)(join(site, "briefs.js"));
 const briefs = proofBriefs(M, SITE);
 const short = (decl) => decl.replace(/^Googology\./, "");
 const lean = (n) => (n.lit != null ? `(${n.title} : ℕ∞)` : n.natArg != null ? `${short(n.head)} ${n.natArg}` : short(n.head));
@@ -74,12 +76,9 @@ const functions = {
 // the ones that have a definition by now.
 const defined = new Set(M.g.heads.map((h) => short(h.decl)));
 const listed = JSON.parse(readFileSync(join(site, "wanted.json"), "utf8")).wanted;
-const { sourceReviewStates } = createRequire(import.meta.url)(join(site, "source-review.js"));
 const sourceRows = JSON.parse(readFileSync(join(site, "source-reviews.json"), "utf8")).records;
 const sourceReviews = sourceReviewStates(M.g.heads, listed, sourceRows);
-const { researchProjects } = createRequire(import.meta.url)(join(site, "research.js"));
 const handoffData = JSON.parse(readFileSync(join(site, "handoffs.json"), "utf8"));
-const handoffs = createRequire(import.meta.url)(join(site, "handoffs.js"));
 const research = handoffs.attach(researchProjects(M, listed), handoffData, M.g.revision).map((project) => ({
   ...project,
   handoffs: project.handoffs.map((n) => ({ ...n, page: SITE + n.page })),

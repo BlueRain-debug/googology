@@ -19,12 +19,7 @@
 // definition or a statement means, so a definition that was replaced under an unchanged statement
 // is found here.
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const { buildModel } = createRequire(import.meta.url)(join(root, "site", "model.js"));
+import { buildModel } from "../site/model.js";
 
 const arg = (name) => { const i = process.argv.indexOf(`--${name}`); return i === -1 ? null : process.argv[i + 1]; };
 const json = (path) => JSON.parse(readFileSync(path, "utf8"));

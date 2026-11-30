@@ -1,6 +1,6 @@
 import { deepStrictEqual as equal } from "node:assert";
 import test from "node:test";
-import model from "../site/model.js";
+import { buildModel } from "../site/model.js";
 
 const proved = (decl, lhs, rel, rhs) => ({ decl, lhs, rel, rhs, status: "proved" });
 const edges = [
@@ -10,7 +10,7 @@ const edges = [
   proved("megiston_lt_pent3", "Megiston", "lt", "3↑↑↑12"),
 ];
 const nodes = [...new Set(edges.flatMap((e) => [e.lhs, e.rhs]))].map((id) => ({ id, title: id, kind: "num" }));
-const m = model.buildModel({ nodes, heads: [], edges, derived: [] });
+const m = buildModel({ nodes, heads: [], edges, derived: [] });
 const page = "https://googology.org/";
 
 for (const [weak, strict] of [[edges[0], edges[1]], [edges[2], edges[3]]]) {

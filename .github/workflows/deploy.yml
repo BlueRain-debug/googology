@@ -28,6 +28,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.1
+          cache: npm
+          cache-dependency-path: site/package-lock.json
 
       - name: Install elan
         run: |
@@ -58,16 +63,13 @@ jobs:
             cp "$RUNNER_TEMP/previous/credits.json" .lake/credit-history/published.json
           fi
 
-      - name: Build and test the site
+      - name: Build and stage the checked site
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git show HEAD^1:credit/submissions.json > "$RUNNER_TEMP/prior-receipts.json" || echo '[]' > "$RUNNER_TEMP/prior-receipts.json"
           node scripts/submissions.mjs "$RUNNER_TEMP/prior-receipts.json"
-          ./scripts/build-site.sh
-
-      - name: Stage the checked revision
-        run: ./scripts/stage-site.sh "$GITHUB_SHA" "$RUNNER_TEMP/release"
+          ./scripts/build-site.sh "$RUNNER_TEMP/release"
 
       - name: Check release configuration
         id: configuration
@@ -106,9 +108,9 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/proofs"
           git archive --format=tar --output="$RUNNER_TEMP/proofs/source.tar" "$GITHUB_SHA"
-          tar --mtime=@0 --owner=0 --group=0 --numeric-owner -rf "$RUNNER_TEMP/proofs/source.tar" -C "$RUNNER_TEMP/release" site/graph.json site/open.json site/credits.json
+          tar --mtime=@0 --owner=0 --group=0 --numeric-owner --transform='s|^|site/|' -rf "$RUNNER_TEMP/proofs/source.tar" -C "$RUNNER_TEMP/release/site/dist/client" graph.json open.json credits.json
           gzip -n -c "$RUNNER_TEMP/proofs/source.tar" > "$RUNNER_TEMP/proofs/proof-register.tar.gz"
-          cp "$RUNNER_TEMP/release/site/credits.json" "$RUNNER_TEMP/proofs/credits.json"
+          cp "$RUNNER_TEMP/release/site/dist/client/credits.json" "$RUNNER_TEMP/proofs/credits.json"
       - uses: actions/attest@v4
         id: signed
         with:

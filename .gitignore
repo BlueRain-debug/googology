@@ -6,3 +6,9 @@ site/graph.json
 site/open.json
 site/credits.json
 site/stress*.json
+site/node_modules/
+site/dist/
+site/.void/
+site/.void-*
+site/.wrangler/
+site/.cloudflare/

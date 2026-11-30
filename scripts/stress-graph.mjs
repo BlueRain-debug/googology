@@ -3,7 +3,7 @@
 // how the site holds up with many more numbers than the library has today.
 //
 //   node scripts/stress-graph.mjs 2000 > site/stress.json
-//   python3 -m http.server 8765 --directory site      # then open /?graph=stress.json
+//   npm --prefix site run dev -- --port 8765      # then open /?graph=stress.json
 //
 // The file name must match stress*.json: those are ignored by git and are not deployed.
 const n = Number(process.argv[2] || 2000), seed = Number(process.argv[3] || 1);

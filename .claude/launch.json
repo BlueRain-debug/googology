@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "googology-site",
-      "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "8765", "--directory", "site"],
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "site", "run", "dev", "--", "--port", "8765", "--strictPort"],
       "port": 8765
     }
   ]
