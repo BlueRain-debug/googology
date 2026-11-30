@@ -453,6 +453,7 @@ ul.plain li { margin-bottom: 8px; }
 
 .code { border: 1px solid var(--line-2); border-radius: 2px; background: var(--sunk); min-width: 0; }
 .code .cap { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 8px 7px 14px; border-bottom: 1px solid var(--line); }
+.code .cap > .tag { min-width: 0; overflow-wrap: anywhere; }
 .code .cap a { text-decoration: none; text-transform: none; letter-spacing: 0.02em; }
 .code .cap a:hover { text-decoration: underline; }
 .code .cap button { border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 500 11px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 8px; border-radius: 2px; cursor: pointer; }
