@@ -177,6 +177,62 @@ def declInfo (decl : Name) : StateT Sources CoreM (List (String × Json)) := do
   return [("doc", docJson), ("module", toJson mod), ("file", file), ("line", first),
     ("endLine", last), ("code", code)]
 
+/-- Whether a constant belongs to this library and not to Lean or Mathlib. -/
+def isOurs (env : Environment) (c : Name) : Bool :=
+  match env.getModuleFor? c with
+  | some mod => mod.getRoot == `Googology
+  | none => true
+
+/-- What one declaration says by itself: a hash of its type, and of its value unless it is a
+theorem, with the declarations of this library that it mentions. -/
+structure Said where
+  hash : UInt64
+  mentions : Array Name
+  deriving Inhabited
+
+def saidBy (env : Environment) (c : Name) : Said :=
+  match env.find? c with
+  | none => { hash := hash c.toString, mentions := #[] }
+  | some info =>
+    let (exprs, more) : Array Expr × List Name := match info with
+      | .thmInfo v => (#[v.type], [])
+      | .defnInfo v => (#[v.type, v.value], [])
+      | .opaqueInfo v => (#[v.type, v.value], [])
+      | .inductInfo v => (#[v.type], v.ctors)
+      | other => (#[other.type], [])
+    let h := exprs.foldl (fun h e => mixHash h (hash (toString e))) (hash c.toString)
+    let used : NameSet := exprs.foldl (fun s e => e.getUsedConstants.foldl (·.insert ·) s) {}
+    let used := more.foldl (·.insert ·) used
+    { hash := h, mentions := used.toArray.filter fun d => d != c && isOurs env d }
+
+/-- A fingerprint of what a declaration means: it changes when the statement of a theorem changes,
+when a definition changes, and when anything in this library that they are built from changes. It
+does not change when a proof, a docstring or the layout of a file changes.
+
+The statement of a theorem can stay the same letter for letter while a definition under it is
+replaced. Comparing the fingerprints of two versions of the library finds that. It is a 64-bit
+hash, which is enough to find a change and is not a cryptographic proof that there is none. -/
+def meaningOf (env : Environment) (c : Name) : StateM (Std.HashMap Name Said) String := do
+  let mut seen : NameSet := NameSet.empty.insert c
+  let mut todo : Array Name := #[c]
+  let mut parts : Array (String × UInt64) := #[]
+  while !todo.isEmpty do
+    let d := todo.back!
+    todo := todo.pop
+    let said ← match (← get)[d]? with
+      | some s => pure s
+      | none =>
+        let s := saidBy env d
+        modify (·.insert d s)
+        pure s
+    parts := parts.push (d.toString, said.hash)
+    for x in said.mentions do
+      unless seen.contains x do
+        seen := seen.insert x
+        todo := todo.push x
+  let sorted := parts.qsort fun a b => a.1 < b.1
+  return toString (sorted.foldl (fun h p => mixHash h p.2) 7)
+
 /-- The graph, and what the checker needs to know about it. -/
 structure Built where
   json : Json
@@ -193,6 +249,7 @@ def build : CoreM Built := do
   let titles : Std.HashMap Name String :=
     nodeDecls.foldl (fun m d => m.insert d.decl d.title) {}
   let mut sources : Sources := {}
+  let mut said : Std.HashMap Name Said := {}
   -- The declared edges and their states.
   let mut table : Table := {}
   let mut declared : Array Json := #[]
@@ -206,9 +263,11 @@ def build : CoreM Built := do
     states := states.push (e, status, axioms.filter fun a => !standardAxioms.contains a)
     let (info, sources') ← (declInfo e.decl).run sources
     sources := sources'
+    let (meaning, said') := (meaningOf env e.decl).run said
+    said := said'
     declared := declared.push <| Json.mkObj <| [
       ("decl", toJson e.decl), ("rel", e.rel), ("params", toJson e.params),
-      ("lhs", e.lhs.id), ("rhs", e.rhs.id), ("status", status),
+      ("lhs", e.lhs.id), ("rhs", e.rhs.id), ("status", status), ("meaning", meaning),
       ("source", match e.source with | some s => Json.str s | none => Json.null),
       ("axioms", toJson axioms)] ++ info
     let (t₁, i) := table.add e.lhs
@@ -272,8 +331,11 @@ def build : CoreM Built := do
   for d in nodeDecls do
     let (info, sources') ← (declInfo d.decl).run sources
     sources := sources'
+    let (meaning, said') := (meaningOf env d.decl).run said
+    said := said'
     heads := heads.push <| Json.mkObj <|
-      [("decl", toJson d.decl), ("title", fillTitle d.title #[]), ("kind", d.kind)] ++ info
+      [("decl", toJson d.decl), ("title", fillTitle d.title #[]), ("kind", d.kind),
+        ("meaning", meaning)] ++ info
   -- The files that hold the nodes, each with the text written at its head. A file is a family of
   -- numbers, and that text is what the site says about the family.
   let mut seen : NameSet := {}

@@ -1,0 +1,48 @@
+name: Propose a number
+description: Ask for a number or a function to be put on the list of wanted numbers.
+title: "Number: "
+labels: ["number"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        There are infinitely many large numbers, so a person decides which ones get a place. A number gets on the list when someone other than the proposer named and defined it in a source, the definition is definite, and it is not a variant of a number that is already there. The rules are in CONTRIBUTING.md under "Who decides".
+  - type: input
+    id: name
+    attributes:
+      label: Name
+      description: The name the source uses, and the Lean name you suggest.
+      placeholder: "Mega (mega)"
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source
+      description: Where the number is named and defined. A paper, a book, or an article of a reference work that cites one, with a link if there is one. Not a source you wrote yourself.
+    validations:
+      required: true
+  - type: textarea
+    id: definition
+    attributes:
+      label: Definition
+      description: The definition as the source gives it. If the source leaves a choice open, say which reading you mean.
+    validations:
+      required: true
+  - type: textarea
+    id: place
+    attributes:
+      label: What is known about its size
+      description: Which numbers of the register it is said to lie between, and who says so. Leave empty if nothing is known.
+  - type: dropdown
+    id: needs
+    attributes:
+      label: What a Lean definition takes
+      options:
+        - The library already has the notation
+        - A new notation or recursive definition
+        - A theorem that has to be proved first
+        - A formal model of machines or of a language
+        - I do not know
+    validations:
+      required: true

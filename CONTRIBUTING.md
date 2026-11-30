@@ -24,12 +24,58 @@ lake exe cache get
 The last command must end with `OK: ...`. The Lean and Mathlib versions are pinned in
 `lean-toolchain` and `lake-manifest.json`; leave them as they are.
 
+## Who decides
+
+There are infinitely many large numbers, and most of them are not worth a page. So a comparison and
+a number are judged differently.
+
+**A comparison is judged by the machine.** A proof about numbers that are already in the register
+is correct or it is not, and the checker says which. Such a pull request needs nobody's opinion. It
+only has to make something known that was not known before: settle a pair that was open or only
+claimed, sharpen a `≤` to `<` or `=`, compare two functions, or prove that a function increases.
+
+**A number is judged by a person.** Whether a number deserves a place is not something Lean can
+say. A number gets in by two steps, and a person decides each of them.
+
+1. It is put on the list of wanted numbers, `site/wanted.json`. Propose it in an issue
+   ([Propose a number](https://github.com/yhay81/googology/issues/new?template=number.yml)).
+2. It is defined, in a pull request that takes it from the list. A person reads the definition
+   against its source.
+
+A pull request that defines a number which is not on the list is not accepted, and its check fails.
+
+A number gets on the list when all of this holds.
+
+- It has a name and a definition in a source that the proposer did not write: a paper, a book, or
+  an article of a long-standing reference work that cites one.
+- The definition is definite. Where the source leaves a choice open, the entry says which reading
+  is meant. A number whose definition was found not to make sense is left out.
+- It is not a variant of a number that is there: not a registered number plus one, and not a
+  registered function at another argument.
+
+The values of a registered function need no definition. `tetr3 4` enters the register as soon as a
+theorem mentions it. That adds a number too, so a person looks at such a pull request. A value is
+welcome when a source talks about it, or when it makes a comparison sharp: the least argument at
+which the function passes another number.
+
+Every pull request gets a verdict, shown in the summary of its check: *proof only*, *needs a
+person*, or *not accepted as it is*. `scripts/verdict.mjs` works it out by comparing the graph
+before the pull request with the graph after it. The graph carries a fingerprint of what every
+definition and statement means, so a definition that was changed under a statement that reads the
+same is found. To see the verdict before you send anything:
+
+```
+./scripts/verdict.sh
+```
+
 ## What you can send
 
 ### A proof
 
 Take a comparison from the list of open ones: the *Open comparisons* page of the site, or
-<https://googology.org/open.json>, which `./scripts/build-site.sh` also writes to `site/open.json`. Write one theorem and tag it:
+<https://googology.org/open.json>, which `./scripts/build-site.sh` also writes to `site/open.json`.
+The list has claims waiting for a proof, pairs of numbers nobody has compared, and pairs of
+functions nobody has compared. Write one theorem and tag it:
 
 ```lean
 /-- A googol is smaller than a googolplex. -/
@@ -60,8 +106,8 @@ Lean cannot tell whether a definition says what its source says.
 
 Numbers that the literature names and the library does not have yet are listed in
 `site/wanted.json`, and on the *Open comparisons* page. Take one from there, use its `name` as the
-Lean name, and remove the entry in the same pull request. To add a number to the list, edit that
-file.
+Lean name, and remove the entry in the same pull request. Only numbers from that list are accepted;
+see *Who decides* above for how a number gets on it.
 
 ### A claim
 
@@ -104,9 +150,9 @@ Model: <the model>
 ```
 
 `./scripts/check.sh` runs on every pull request (`.github/workflows/check.yml`), and its log is
-public there. A pull request counts when that run is green. One that also changes the checker
-(`scripts/`, `.github/`, `Googology/Graph`, the pinned versions) is marked, and a person reads that
-part before it is merged.
+public there. A pull request counts when that run is green. The run ends with the verdict. One
+that also changes the checker (`scripts/`, `.github/`, `Googology/Graph`, the pinned versions) is
+marked, and a person reads that part before it is merged.
 
 Look at the open pull requests before you start, so that two people do not prove the same thing.
 

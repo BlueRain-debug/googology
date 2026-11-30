@@ -75,6 +75,21 @@ This one script is the whole acceptance test for a proof. Nothing about a proof 
 person. It runs on every pull request (`.github/workflows/check.yml`) and on `main` before the site
 is published (`.github/workflows/deploy.yml`).
 
+### Who decides what
+
+There are infinitely many large numbers, so the register does not take whatever is sent.
+
+- A proof about numbers that are already in the register is judged by the machine alone.
+- A number is judged by a person, twice: when it is put on the list of wanted numbers
+  (`site/wanted.json`), and when its definition is read against its source. A pull request that
+  defines a number which is not on the list fails its check.
+
+`scripts/verdict.mjs` tells the two apart. It compares the graph before a pull request with the
+graph after it and says *proof only*, *needs a person* or *not accepted as it is*, with the
+comparisons that the pull request settles. The check of every pull request ends with it, and
+`./scripts/verdict.sh` gives the same answer for a local checkout. The rules are in
+[CONTRIBUTING.md](CONTRIBUTING.md) under *Who decides*.
+
 ## The graph
 
 ```
@@ -86,6 +101,11 @@ lake env lean scripts/Graph.lean > graph.json
 the declared edges (`edges`, with status, source, axioms and source text), the number edges derived
 from function edges and monotonicity (`derived`) and the contradictions among the edges
 (`contradictions`).
+
+Every definition and every edge has a `meaning`: a fingerprint of its statement, and of every
+definition of this library that the statement is built from. It stays the same when a proof, a
+docstring or the layout of a file changes, and it changes when what is said changes, including when
+a definition is replaced under a statement that reads the same.
 
 It holds the edges and not what follows from them. The order of two numbers that no single edge
 compares is worked out by whoever reads the file (`site/model.js` does it for the site), so the
@@ -102,8 +122,8 @@ python3 -m http.server 8765 --directory site
 ```
 
 `build-site.sh` builds the library and writes `site/graph.json`, and from it `site/open.json`: what
-is left to do, as a list of tasks for agents (the comparisons that no proof settles, and the numbers
-of `site/wanted.json` that have no definition yet). It also writes `site/credits.json`: who added
+is left to do, as a list of tasks for agents (the comparisons of numbers and of functions that no
+proof settles, and the numbers of `site/wanted.json` that have no definition yet). It also writes `site/credits.json`: who added
 each definition and theorem, read from the git history, by GitHub login. The three files are
 generated and are not kept in the repository. `site/wanted.json` is written by hand and is.
 

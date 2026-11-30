@@ -46,3 +46,33 @@ jobs:
 
       - name: Check
         run: ./scripts/check.sh
+
+      # What kind of pull request this is. Adding a proof about numbers that are already in the
+      # register is judged by the machine: the proof is correct or it is not. Adding a number,
+      # changing a definition or a statement, or touching anything outside the library is a matter
+      # of judgement, so the verdict says that a person must read it. scripts/verdict.mjs has the
+      # rules. It compares the graph before the pull request with the graph after it.
+      #
+      # The verdict is advice to the person who merges. It is worked out in the job that compiled
+      # the Lean of the pull request, so it is no proof of anything by itself: merging without a
+      # person would need a second stage that this job cannot reach.
+      - name: Write the graph after the pull request
+        run: lake env lean scripts/Graph.lean > "$RUNNER_TEMP/head.json"
+
+      # HEAD is the merge of the pull request into its base, so its first parent is the base. The
+      # verdict script, the model and the list of wanted numbers are then the ones of the base.
+      - name: Write the graph before it
+        run: |
+          git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
+          git checkout --quiet --force --detach HEAD^1
+          lake exe cache get
+          lake build
+          lake env lean scripts/Graph.lean > "$RUNNER_TEMP/base.json"
+
+      - name: Verdict
+        run: |
+          if [ -f scripts/verdict.mjs ]; then
+            node scripts/verdict.mjs --base "$RUNNER_TEMP/base.json" --head "$RUNNER_TEMP/head.json" --files "$RUNNER_TEMP/changed.txt" --wanted site/wanted.json
+          else
+            echo "The base has no scripts/verdict.mjs yet."
+          fi

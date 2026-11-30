@@ -926,6 +926,31 @@ function wantedSection() {
     sheet(null, out)];
 }
 
+// The functions that no theorem compares. One such theorem settles a pair of numbers at every
+// argument, so these come before single pairs in what a proof is worth.
+const fnSkeleton = (f, g) => `@[googol_edge]\ntheorem ${short(f.decl)}_le_${short(g.decl)} : Fn.LeFrom 0 ${short(f.decl)} ${short(g.decl)} := by\n  sorry`;
+const growthSkeleton = (f) => `@[googol_edge]\ntheorem ${short(f.decl)}_strictMono : StrictMono ${short(f.decl)} := by\n  sorry`;
+function functionSection() {
+  const F = M.fnTasks();
+  if (F.functions < 2 && !F.growth.length) return null;
+  const fnLink = (h) => el("a", { href: headHref(h.decl) }, nm(h.title));
+  const values = (h) => M.valuesOfHead(h.decl).length;
+  const row = (t) => el("tr", {},
+    el("td", { class: "stmt" }, fnLink(t.f), " and ", fnLink(t.g)),
+    el("td", {}, t.state === "claimed" ? status("claimed", "Claimed") : status("open", "Open")),
+    el("td", {}, `${fmt(values(t.f))} and ${fmt(values(t.g))}`),
+    el("td", {}, copyButton(fnSkeleton(t.f, t.g), "Copy the statement")));
+  const growRow = (h) => el("tr", {}, el("td", { class: "stmt" }, fnLink(h)), el("td", {}, el("code", {}, `StrictMono ${short(h.decl)}`)), el("td", {}, copyButton(growthSkeleton(h), "Copy the statement")));
+  const left = F.open + F.claimed;
+  return [
+    el("div", { id: "open-functions" }, sec("", `Functions nobody has compared (${fmt(left)})`, left
+      ? `A theorem that one function stays below another settles a pair of numbers at every argument at once. ${F.compared ? `${count(F.compared, "pair")} of ${fmt(F.pairs)} ${F.compared === 1 ? "is" : "are"} proved. ` : ""}Which one is below, and from which argument on, is part of the task: the statement to copy has a direction and a threshold to correct, and Fn.LeAffine allows a shift of the argument.${left > F.list.length ? ` Listed are the ${fmt(F.list.length)} with the most values in the register.` : ""}`
+      : "Every pair of functions is compared by a proof.")),
+    left ? sheet(null, table(["Functions", "State", "Values in the register", "To prove"], F.list, row, 20)) : null,
+    F.growth.length ? [el("p", { class: "fine" }, `${count(F.growth.length, "function")} ${F.growth.length === 1 ? "is" : "are"} not proved to be increasing. Without that, a comparison at one argument says nothing about the next.`),
+      sheet(null, table(["Function", "To prove", ""], F.growth, growRow, 20))] : null];
+}
+
 function openPage(withId) {
   const { counts, claimedTasks, floating } = M;
   const top = M.topOpen(300);
@@ -952,6 +977,7 @@ function openPage(withId) {
       el("td", {}, t ? el("a", { class: "go", href: t.href }, "against ", nm(M.name(t.A === F ? t.B : t.A)), " →") : none("nothing open")));
   };
   const figure = (n, label, href) => el("a", { href }, el("b", {}, fmt(n)), el("span", {}, label));
+  const fnLeft = M.fnTasks().open + M.fnTasks().claimed;
   return {
     title: "Open comparisons · Googology", nav: "open",
     nodes: [
@@ -960,6 +986,7 @@ function openPage(withId) {
         figure(claimedTasks.length, claimedTasks.length === 1 ? "claim waiting for a proof" : "claims waiting for a proof", "#/open/claims"),
         figure(floating.length, floating.length === 1 ? "number with no fixed place" : "numbers with no fixed place", "#/open/places"),
         figure(counts.open, counts.open === 1 ? "pair nobody has compared" : "pairs nobody has compared", "#/open/pairs"),
+        fnLeft ? figure(fnLeft, fnLeft === 1 ? "pair of functions nobody has compared" : "pairs of functions nobody has compared", "#/open/functions") : null,
         M.wanted.length ? figure(M.wanted.length, M.wanted.length === 1 ? "number waiting for a definition" : "numbers waiting for a definition", "#/open/wanted") : null),
       el("div", { class: "sheet open", style: "margin-bottom:8px" }, tag("With an agent"),
         el("p", {}, "This line is enough to start. The agent picks one of the comparisons below, proves it and prepares the pull request."),
@@ -976,6 +1003,7 @@ function openPage(withId) {
         : "No proof and no recorded claim. Finding out which one is bigger is part of the task.")),
       ranked && !C0 ? [el("div", { class: "controls" }, pick.node), one] : null,
       top.length ? sheet(null, pagedTasks(top)) : el("p", { class: "empty" }, "Every pair is settled."),
+      functionSection(),
       wantedSection()],
   };
 }
@@ -1236,7 +1264,7 @@ function contributePage() {
           el("p", {}, "Take one from ", el("a", { href: "#/open" }, "Open comparisons"), ". Write the theorem, tag it, and put it in a file under ", c("Googology/Catalog"), "."),
           codeBlock("@[googol_edge]\ntheorem googol_lt_googolplex : googol < googolplex :=\n  Nat.cast_lt.mpr (lt_ten_pow_self (10 ^ 100))")),
         sheet("A number", el("h3", {}, "Define it, and say where it comes from."),
-          el("p", {}, M.wanted.length ? ["Take one from the ", el("a", { href: "#/open/wanted" }, "numbers waiting for a definition"), ", or bring your own. "] : null, "A node is a definition of type ", c("Num"), " (a number in ", c("ℕ∞"), ") or ", c("Fn"), " (a function ", c("ℕ → ℕ∞"), "). Its docstring becomes the text of its page, so say what it is, who defined it and where."),
+          el("p", {}, M.wanted.length ? ["Take one from the ", el("a", { href: "#/open/wanted" }, "numbers waiting for a definition"), ". A number that is not on that list is proposed first. "] : null, "A node is a definition of type ", c("Num"), " (a number in ", c("ℕ∞"), ") or ", c("Fn"), " (a function ", c("ℕ → ℕ∞"), "). Its docstring becomes the text of its page, so say what it is, who defined it and where."),
           codeBlock("/-- `10 ^ 100`: a one followed by a hundred zeros. ... -/\n@[googol_node \"Googol\"]\nnoncomputable def googol : Num := ((10 ^ 100 : ℕ) : ℕ∞)")),
         sheet("A claim", el("h3", {}, "Record what a source says."),
           el("p", {}, "A comparison stated in a paper or a wiki, and not proved here, goes under ", c("Googology/Claims"), " with ", c("sorry"), " and its source. It is shown as a claim, never as proved, and it becomes a task for the next person."),
@@ -1244,18 +1272,32 @@ function contributePage() {
         sheet("Better text", el("h3", {}, "Fix or extend a page."),
           el("p", {}, "The description of each number is the docstring of its definition. Correct a date, add the history, cite the original paper: edit the docstring and send it."))),
 
-      sec("02", "What counts", "Lean decides whether a proof counts. A person looks only at what Lean cannot judge: whether a new definition says what its source says."),
+      sec("02", "Who decides", "There are infinitely many large numbers, and most of them are not worth a page. So a comparison and a number are judged differently."),
+      el("div", { class: "cols two" },
+        sheet("A comparison", el("h3", {}, "The machine decides."),
+          el("p", {}, "A proof about numbers that are already in the register is correct or it is not, and the checker says which. Nobody's opinion is needed. It only has to make something known that was not: settle a pair that was open or only claimed, sharpen ", c("≤"), " to ", c("<"), " or ", c("="), ", compare two functions, or prove that a function increases.")),
+        sheet("A number", el("h3", {}, "A person decides."),
+          el("p", {}, "Whether a number deserves a place is not something Lean can say. A number is first put on the ", el("a", { href: "#/open/wanted" }, "list of wanted numbers"), ", and then defined; a person reads the definition against its source. A pull request that defines a number which is not on the list is not accepted."))),
+      sheet("What gets a number on the list", el("ul", { class: "plain" },
+        el("li", {}, el("strong", {}, "Someone else named it. "), "It has a name and a definition in a source that the proposer did not write: a paper, a book, or an article of a long-standing reference work that cites one."),
+        el("li", {}, el("strong", {}, "The definition is definite. "), "Where the source leaves a choice open, the entry says which reading is meant. A number whose definition was found not to make sense is left out."),
+        el("li", {}, el("strong", {}, "It is not a variant of one that is there. "), "Not a registered number plus one, and not a registered function at another argument. The values of a function need no definition: one enters the register when a theorem mentions it, and a person looks at that too."),
+        el("li", {}, el("strong", {}, "Propose it in an issue. "), el("a", { href: `${REPO}/issues/new?template=number.yml`, rel: "noopener" }, "Propose a number"), " asks for the name, the source and the definition."))),
+      el("p", { class: "fine", style: "margin-top:14px" }, "Every pull request gets a verdict in the summary of its check: proof only, needs a person, or not accepted as it is. ", c("./scripts/verdict.sh"), " gives the same verdict before you send it."),
+
+      sec("03", "What counts", "Lean decides whether a proof counts. A person looks only at what Lean cannot judge: whether a number belongs here, and whether its definition says what its source says."),
       sheet(null, el("ul", { class: "plain" },
         el("li", {}, el("strong", {}, "The statement has a fixed shape. "), c("a ≤ b"), ", ", c("a < b"), " or ", c("a = b"), " between numbers; ", c("Fn.LeFrom N f g"), " or ", c("Fn.LeAffine N a b f g"), " between functions; ", c("Monotone f"), " or ", c("StrictMono f"), ". Anything else is rejected when it is registered, so the graph stays machine-readable."),
         el("li", {}, el("strong", {}, "The proof is complete. "), "No ", c("sorry"), ", and no axioms beyond ", c("propext"), ", ", c("Classical.choice"), " and ", c("Quot.sound"), ". That rules out ", c("native_decide"), "."),
         el("li", {}, el("strong", {}, "A claim names its source. "), "A statement without a proof and without a source is refused."),
         el("li", {}, el("strong", {}, "Nothing contradicts. "), "If the edges ever imply that a number is smaller than itself, the check fails."),
+        el("li", {}, el("strong", {}, "Definitions stay as they are. "), "The graph carries a fingerprint of what every definition and statement means. A definition changed under a statement that reads the same is found, and goes to a person."),
         el("li", {}, el("strong", {}, "One command checks all of it. "), c("./scripts/check.sh"), " builds the library and applies these rules. Run it before you send anything. The same script runs on every pull request, and its result is public on the pull request."))),
 
-      sec("03", "Verify it yourself", "You do not have to trust this site. The definitions, the proofs and the checker are in the repository, and the pages are drawn from the file the checker writes."),
+      sec("04", "Verify it yourself", "You do not have to trust this site. The definitions, the proofs and the checker are in the repository, and the pages are drawn from the file the checker writes."),
       codeBlock(`git clone ${REPO}\ncd googology\nlake exe cache get\n./scripts/check.sh        # rebuilds every proof and applies the rules\n./scripts/build-site.sh   # writes site/graph.json, the data behind these pages`, { lang: "shell" }),
 
-      sec("04", "Credit", "A theorem stays under the name of whoever proved it. The site reads the git history and lists every definition and theorem under the GitHub account that sent it, with the agent and model named in the pull request."),
+      sec("05", "Credit", "A theorem stays under the name of whoever proved it. The site reads the git history and lists every definition and theorem under the GitHub account that sent it, with the agent and model named in the pull request."),
       el("a", { class: "btn ghost", href: "#/people" }, "See who has contributed")],
   };
 }
@@ -1334,7 +1376,7 @@ function route() {
   else if (page === "n" && a) view = numberPage(a);
   else if (page === "scale" || page === "map" || page === "ladder") view = page === "scale" ? scalePage(a, b) : scalePage();
   else if (page === "open" && a === "with" && b) view = openPage(b);
-  else if (page === "open" && !b && ["claims", "places", "pairs", "wanted"].includes(a)) view = { ...openPage(), anchor: "open-" + a };
+  else if (page === "open" && !b && ["claims", "places", "pairs", "functions", "wanted"].includes(a)) view = { ...openPage(), anchor: "open-" + a };
   else if (page === "people") view = peoplePage();
   else if (page === "a" && a) view = personPage(a);
   else if ((page === "pair" || page === "open") && a && b) view = pairPage(a, b);

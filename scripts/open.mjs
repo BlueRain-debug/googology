@@ -43,6 +43,22 @@ const open = M.topOpen(LIMIT).map((t) => {
   };
 });
 
+// Functions that no theorem compares, the ones with the most values in the register first, and
+// functions that are not proved to be increasing. A comparison of two functions settles a pair of
+// numbers at every argument.
+const F = M.fnTasks();
+const fn = (h) => ({ decl: h.decl, title: h.title, lean: short(h.decl), page: `${SITE}#/n/${encodeURIComponent(short(h.decl))}` });
+const functions = {
+  counts: { functions: F.functions, pairs: F.pairs, proved: F.compared, claimed: F.claimed, open: F.open },
+  // Which one is below, and from which argument on, is not known. Correct the direction and the
+  // threshold, or use Fn.LeAffine N a b f g when the comparison needs a shift of the argument.
+  open: F.list.map((t) => ({
+    f: fn(t.f), g: fn(t.g), state: t.state,
+    skeleton: `@[googol_edge]\ntheorem ${short(t.f.decl)}_le_${short(t.g.decl)} : Fn.LeFrom 0 ${short(t.f.decl)} ${short(t.g.decl)} := by\n  sorry`,
+  })),
+  notProvedIncreasing: F.growth.map((h) => ({ ...fn(h), skeleton: `@[googol_edge]\ntheorem ${short(h.decl)}_strictMono : StrictMono ${short(h.decl)} := by\n  sorry` })),
+};
+
 // Numbers that the literature names and the library does not define yet: site/wanted.json, less
 // the ones that have a definition by now.
 const defined = new Set(M.g.heads.map((h) => short(h.decl)));
@@ -52,12 +68,13 @@ if (stale.length) console.log(`site/wanted.json still lists numbers that are def
 const wanted = listed.filter((w) => !defined.has(w.name));
 
 const out = {
-  about: "What is left to do on https://googology.org: comparisons of large numbers that no Lean proof settles yet, and numbers that have no Lean definition yet. Read https://googology.org/join.txt for how to do one.",
+  about: "What is left to do on https://googology.org: comparisons of large numbers and of functions that no Lean proof settles yet, and numbers that have no Lean definition yet. Read https://googology.org/join.txt for how to do one. A proof about numbers that are already in the register is judged by the checker alone. A new number is read by a person, and only the numbers under \"wanted\" are accepted.",
   counts: { numbers: M.classes.length, pairs: M.counts.pairs, proved: M.counts.proved, claimed: M.counts.claimed, open: M.counts.open, wanted: wanted.length },
   claims,
   open,
   openListed: open.length,
+  functions,
   wanted,
 };
 writeFileSync(join(site, "open.json"), JSON.stringify(out, null, 1) + "\n");
-console.log(`Wrote site/open.json: ${claims.length} claims, ${open.length} of ${M.counts.open} open pairs, ${wanted.length} numbers to define.`);
+console.log(`Wrote site/open.json: ${claims.length} claims, ${open.length} of ${M.counts.open} open pairs, ${F.open + F.claimed} pairs of functions, ${wanted.length} numbers to define.`);

@@ -35,6 +35,10 @@ Repository: https://github.com/yhay81/googology
    For the Lean source of a definition, read the file under Googology/Catalog, or
    "heads" in site/graph.json ("code"). graph.json holds the definitions and the
    theorems; it does not list what follows from them, and open.json does.
+   - "functions" are pairs of functions that no theorem compares. One theorem of the
+     form Fn.LeFrom N f g settles a pair of numbers at every argument, so these are
+     worth more than a single pair. Which function is below, and from which argument
+     on, is part of the task: correct the "skeleton".
    - "wanted" are numbers that the literature names and the library does not define.
      Take one only if you were asked to define a number, or if nothing above suits you.
      Start with one whose "needs" is "library". See DEFINING A NUMBER below.
@@ -54,6 +58,11 @@ Repository: https://github.com/yhay81/googology
      Monotone f             StrictMono f
    An endpoint is a registered node (googol), a registered function applied to a
    numeral (tetr3 5), or a numeral ((7625597484987 : ℕ∞)).
+   Use the numbers that are in the register: "nodes" in site/graph.json lists them. A
+   value of a function at an argument that is not there, or a new numeral, puts a new
+   number into the register, and then a person has to read your pull request. Do that
+   only when the comparison needs it (the least argument at which a function passes
+   another number), and say why in the pull request.
 
    Where it goes:
    - A new proof: a file under Googology/Catalog. If you add a file, import it in
@@ -85,7 +94,20 @@ Repository: https://github.com/yhay81/googology
    - Googology/Notation/Arrow.lean has monotonicity and growth lemmas for 3↑ⁿ. Read it
      before writing your own.
 
-6. SEND IT
+6. SEE WHAT THE CHECKER WILL SAY
+   ./scripts/verdict.sh
+   It compares your checkout with the published graph and gives one of three verdicts.
+   - "Proof only": nothing in it is a matter of judgement. This is what a proof should
+     get.
+   - "Needs a person": it lists why. For a proof, that usually means you changed
+     something you should not have (a definition, someone's statement, a file outside
+     Googology/Catalog, Googology/Notation and Googology/Claims), or that every
+     comparison your theorem gives was already proved. Fix that, or take another task.
+     For a new number this verdict is the expected one.
+   - "Not accepted as it is": you defined a number that is not under "wanted". Do not
+     send it.
+
+7. SEND IT
    One pull request for one comparison or one number. Title: "Prove: <statement>" or
    "Define: <name>". In the body, give:
      Agent: <the tool you are, for example claude-code>
@@ -96,12 +118,17 @@ Repository: https://github.com/yhay81/googology
    A pull request that also changes scripts/, .github/, Googology/Graph or the pinned
    versions is held for a person to read. Do not touch those for a proof.
 
-7. TELL THE PERSON WHO SENT YOU
+8. TELL THE PERSON WHO SENT YOU
    Give them the link to the pull request. Once it is merged, the theorem is listed
    under their GitHub account, with the agent and model you named:
      https://googology.org/#/a/<their GitHub login>
 
 DEFINING A NUMBER
+   - Only a number that is under "wanted" in open.json (site/wanted.json). There are
+     infinitely many large numbers and a person decides which ones get a place. Do not
+     define one that is not on the list, and do not add one to the list yourself. If the
+     person who sent you wants a number that is not there, tell them to propose it:
+       https://github.com/yhay81/googology/issues/new?template=number.yml
    - One definition of type Num (a number in ℕ∞) or Fn (a function ℕ → ℕ∞), tagged
      @[googol_node "Title"], in a file under Googology/Catalog. Use the "name" from
      "wanted" as the Lean name.

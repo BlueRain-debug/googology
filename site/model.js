@@ -474,6 +474,72 @@
       return all.sort((x, y) => (x.kind === "claimed" ? 0 : 1) - (y.kind === "claimed" ? 0 : 1) || y.score - x.score).slice(0, limit);
     };
 
+    // Functions. f is known to stay below g when theorems of the form Fn.LeFrom or Fn.LeAffine
+    // lead from f to g: f n ≤ g (a·n + b) from some n on. Two such steps make one as long as the
+    // first has a ≥ 1, so only those are followed further than one step.
+    const fns = g.heads.filter((h) => h.kind === "fn");
+    const fnIx = new Map(fns.map((h, i) => [h.decl, i]));
+    const fnSteps = [], monoOf = new Map();
+    for (const e of g.edges) {
+      const a = fnIx.get(e.lhs), b = fnIx.get(e.rhs);
+      if (a == null || b == null) continue;
+      if (e.rel === "leFrom" || e.rel === "leAffine") {
+        if (a !== b) fnSteps.push({ a, b, proved: e.status === "proved", chains: e.rel === "leFrom" || e.params[1] >= 1, edge: e });
+      } else if ((e.rel === "mono" || e.rel === "strictMono") && e.status === "proved") {
+        if (monoOf.get(e.lhs) !== "strictMono") monoOf.set(e.lhs, e.rel);
+      }
+    }
+    const fnOut = fns.map(() => []);
+    for (const s of fnSteps) fnOut[s.a].push(s);
+    const fnReachMemo = new Map();
+    const fnReach = (i, withClaims) => {
+      const key = 2 * i + (withClaims ? 1 : 0);
+      if (fnReachMemo.has(key)) return fnReachMemo.get(key);
+      const seen = new Set(), queue = [i];
+      while (queue.length) {
+        const v = queue.pop();
+        for (const s of fnOut[v]) {
+          if ((!s.proved && !withClaims) || s.b === i || seen.has(s.b)) continue;
+          seen.add(s.b);
+          if (s.chains) queue.push(s.b);
+        }
+      }
+      fnReachMemo.set(key, seen);
+      return seen;
+    };
+    // "proved", "claimed" or "open", and which of the two is below when something is known.
+    const fnPair = (f, h) => {
+      const i = fnIx.get(f), j = fnIx.get(h);
+      for (const withClaims of [false, true]) {
+        const ab = fnReach(i, withClaims).has(j), ba = fnReach(j, withClaims).has(i);
+        if (ab || ba) return { state: withClaims ? "claimed" : "proved", lo: ab ? f : h, hi: ab ? h : f, both: ab && ba };
+      }
+      return { state: "open" };
+    };
+    // What is left to do about functions: pairs that no theorem compares, the ones with the most
+    // values in the register first, and functions not proved to be increasing.
+    let fnMemo = null;
+    const fnTasks = () => {
+      if (fnMemo) return fnMemo;
+      const weightOf = fns.map((h) => valuesOfHead(h.decl).length + 1);
+      const KEEP = 300;
+      let pairs = [], compared = 0, claimed = 0, open = 0;
+      const trim = () => { pairs.sort((x, y) => (x.state === "claimed" ? 0 : 1) - (y.state === "claimed" ? 0 : 1) || y.score - x.score); if (pairs.length > KEEP) pairs.length = KEEP; };
+      for (let i = 0; i < fns.length; i++) for (let j = i + 1; j < fns.length; j++) {
+        const p = fnPair(fns[i].decl, fns[j].decl);
+        if (p.state === "proved") { compared++; continue; }
+        if (p.state === "claimed") claimed++; else open++;
+        pairs.push({ f: fns[i], g: fns[j], state: p.state, score: weightOf[i] * weightOf[j] });
+        if (pairs.length >= 4 * KEEP) trim();
+      }
+      trim();
+      fnMemo = {
+        functions: fns.length, pairs: (fns.length * (fns.length - 1)) / 2, compared, claimed, open,
+        list: pairs, growth: fns.filter((h) => !monoOf.has(h.decl)),
+      };
+      return fnMemo;
+    };
+
     // Finding a class by what a person types.
     const fold = (s) => String(s).toLowerCase().replace(/↑/g, "^");
     let hay = null;
@@ -495,7 +561,7 @@
       g, byId, nums, isLit, classes, sorted: classes, classOf, name, leq, below, chain, floating, span,
       nearestBelow, nearestAbove, pairState, pairInfo, pairHref, stepsOf, counts, pairCount: counts.pairs, known,
       task, claimedTasks, topOpen, openWith, headOf, edgeOf, edgesOfHead, derivedOf, valuesOfHead, headInfo,
-      tasksOfHead, findClasses, fold,
+      tasksOfHead, findClasses, fold, fns, fnPair, fnTasks, monoOf,
     };
   }
 
