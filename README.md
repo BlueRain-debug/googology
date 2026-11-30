@@ -148,3 +148,8 @@ npx wrangler login
 
 `deploy-site.sh` runs `build-site.sh` and then `npx wrangler deploy`. Lean is built on your machine;
 Cloudflare receives only the finished files.
+
+## License
+
+Apache License 2.0, the same as Mathlib: see [LICENSE](LICENSE). A contribution sent to this
+repository is under the same license.
