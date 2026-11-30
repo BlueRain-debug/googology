@@ -1,14 +1,15 @@
 import Mathlib.Logic.Function.Iterate
 
 /-!
-# 多角形表記(Steinhaus–Moser 表記)
+# Polygon notation (Steinhaus–Moser notation)
 
-三角形の中の `n` は `n ^ n`。`k + 1` 角形の中の `n` は、`n` を `k` 角形で `n` 重に囲んだ数。
+`n` inside a triangle is `n ^ n`. `n` inside a polygon with `k + 1` sides is `n` inside `n` nested
+polygons with `k` sides.
 -/
 
 namespace Googology
 
-/-- `polygon k n` は、`n` を `k + 3` 角形で囲んだ数。 -/
+/-- `polygon k n` is `n` inside a polygon with `k + 3` sides. -/
 def polygon : ℕ → ℕ → ℕ
   | 0, n => n ^ n
   | k + 1, n => (polygon k)^[n] n

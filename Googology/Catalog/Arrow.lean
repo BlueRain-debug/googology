@@ -2,32 +2,42 @@ import Googology.Graph.Attr
 import Googology.Notation.Arrow
 
 /-!
-# 矢印表記で書ける数
+# Numbers written with arrows
 
-グーゴル、グーゴルプレックス、テトレーション `3↑↑n`、ペンテーション `3↑↑↑n`、トリトリ。
+The googol, the googolplex, tetration `3↑↑n`, pentation `3↑↑↑n` and tritri.
 -/
 
 namespace Googology
 
-/-! ## 頂点 -/
+/-! ## Nodes -/
 
-@[googol_node "グーゴル"]
+/-- `10 ^ 100`: a one followed by a hundred zeros. The name was coined around 1920 by Milton Sirotta,
+the nine-year-old nephew of the mathematician Edward Kasner, and reached a wide audience through
+Kasner and Newman's *Mathematics and the Imagination* (1940). -/
+@[googol_node "Googol"]
 noncomputable def googol : Num := ((10 ^ 100 : ℕ) : ℕ∞)
 
-@[googol_node "グーゴルプレックス"]
+/-- `10 ^ googol`, that is `10 ^ 10 ^ 100`: a one followed by a googol zeros. It was introduced
+together with the googol in Kasner and Newman's *Mathematics and the Imagination* (1940). -/
+@[googol_node "Googolplex"]
 noncomputable def googolplex : Num := ((10 ^ 10 ^ 100 : ℕ) : ℕ∞)
 
+/-- Tetration with base 3 in Knuth's up-arrow notation: `3↑↑n` is a power tower of `n` threes.
+`3↑↑1 = 3`, `3↑↑2 = 27`, `3↑↑3 = 7625597484987`. -/
 @[googol_node "3↑↑{}"]
 noncomputable def tetr3 : Fn := fun n => ((arrow3 2 n : ℕ) : ℕ∞)
 
+/-- Pentation with base 3 in Knuth's up-arrow notation: `3↑↑↑n` is `3↑↑(3↑↑(⋯))` with `n` threes.
+Each step replaces the height of a power tower of threes by the previous value. -/
 @[googol_node "3↑↑↑{}"]
 noncomputable def pent3 : Fn := fun n => ((arrow3 3 n : ℕ) : ℕ∞)
 
-/-- `3↑↑↑3`。 -/
-@[googol_node "トリトリ"]
+/-- `3↑↑↑3`: a power tower of 7,625,597,484,987 threes. The name is Jonathan Bowers's. It is the
+first step towards Graham's number, since `g₁ = 3↑↑↑↑3 = 3↑↑↑(3↑↑↑3)`. -/
+@[googol_node "Tritri"]
 noncomputable def tritri : Num := ((arrow3 3 3 : ℕ) : ℕ∞)
 
-/-! ## 辺 -/
+/-! ## Edges -/
 
 @[googol_edge]
 theorem tetr3_strictMono : StrictMono tetr3 :=
@@ -37,7 +47,7 @@ theorem tetr3_strictMono : StrictMono tetr3 :=
 theorem pent3_strictMono : StrictMono pent3 :=
   fun _ _ h => Nat.cast_lt.mpr (arrow3_strictMono 2 h)
 
-/-- 引数が 1 以上なら、矢印を 1 本増やすと小さくはならない。 -/
+/-- From argument 1 on, one more arrow never gives a smaller number. -/
 @[googol_edge]
 theorem tetr3_le_pent3 : Fn.LeFrom 1 tetr3 pent3 :=
   fun _ hn => Nat.cast_le.mpr (arrow3_level_mono (by decide) hn)
@@ -57,7 +67,7 @@ theorem tetr3_three_lt_googol : (7625597484987 : ℕ∞) < googol := by
 theorem googol_lt_googolplex : googol < googolplex :=
   Nat.cast_lt.mpr (lt_ten_pow_self (10 ^ 100))
 
-/-- グーゴルプレックスは `3↑↑5` より小さい。 -/
+/-- The googolplex is smaller than `3↑↑5`, a power tower of five threes. -/
 @[googol_edge]
 theorem googolplex_lt_tetr3_five : googolplex < tetr3 5 :=
   Nat.cast_lt.mpr (ten_pow_lt_arrow3_two_five (by positivity) three_mul_googol_le)
@@ -65,7 +75,7 @@ theorem googolplex_lt_tetr3_five : googolplex < tetr3 5 :=
 @[googol_edge]
 theorem tritri_eq_pent3_three : tritri = pent3 3 := rfl
 
-/-- `3↑↑↑3 = 3↑↑(3↑↑3)`。 -/
+/-- `3↑↑↑3 = 3↑↑(3↑↑3)`. -/
 @[googol_edge]
 theorem tritri_eq_tetr3 : tritri = tetr3 7625597484987 := by
   show ((arrow3 3 3 : ℕ) : ℕ∞) = ((arrow3 2 7625597484987 : ℕ) : ℕ∞)

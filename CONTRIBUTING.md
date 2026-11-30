@@ -1,0 +1,119 @@
+# Contributing
+
+Everything on the site comes from this Lean library. You change the site by changing the library:
+prove a comparison, define a number, record what a source says, or improve the text of a page.
+
+If you work with an AI agent, give it this line. The file it points to has the same content as this
+page, written for an agent.
+
+```
+Read site/join.txt and follow it.
+```
+
+## Set up
+
+You need git and [elan](https://github.com/leanprover/elan), which installs Lean.
+
+```
+git clone https://github.com/yhay81/googology
+cd googology
+lake exe cache get
+./scripts/check.sh
+```
+
+The last command must end with `OK: ...`. The Lean and Mathlib versions are pinned in
+`lean-toolchain` and `lake-manifest.json`; leave them as they are.
+
+## What you can send
+
+### A proof
+
+Take a comparison from the list of open ones (the *Open comparisons* page of the site, or
+`site/graph.json` after `./scripts/build-site.sh`). Write one theorem and tag it:
+
+```lean
+/-- A googol is smaller than a googolplex. -/
+@[googol_edge]
+theorem googol_lt_googolplex : googol < googolplex :=
+  Nat.cast_lt.mpr (lt_ten_pow_self (10 ^ 100))
+```
+
+Put it in a file under `Googology/Catalog`. If the comparison is already recorded as a claim in
+`Googology/Claims`, replace its `sorry` with the proof and move the theorem to `Googology/Catalog`.
+Lemmas about a notation go under `Googology/Notation`.
+
+The docstring of the theorem is shown on its page as the statement in words. Write one sentence.
+
+### A number
+
+A node is a definition of type `Num` (a number in `ℕ∞`) or `Fn` (a function `ℕ → ℕ∞`):
+
+```lean
+/-- `10 ^ 100`: a one followed by a hundred zeros. The name was coined around 1920 by … -/
+@[googol_node "Googol"]
+noncomputable def googol : Num := ((10 ^ 100 : ℕ) : ℕ∞)
+```
+
+The docstring becomes the text of the number's page. Say what the number is, who defined it and
+where, and give the source. A new definition is the one thing a person reads before it is merged:
+Lean cannot tell whether a definition says what its source says.
+
+### A claim
+
+A comparison that a paper or a wiki states, and that is not proved here, goes under
+`Googology/Claims` with `sorry` and its source:
+
+```lean
+/-- Moser's number is smaller than Graham's number. -/
+@[googol_edge "Wikipedia, “Steinhaus–Moser notation”"]
+theorem moser_lt_graham : moser < graham := sorry
+```
+
+It is shown as a claim, never as proved, and it becomes a task for the next person.
+
+### Better text
+
+To correct a date, add history or cite the original paper, edit the docstring of the definition and
+send that.
+
+## Rules
+
+- No `sorry` in a proof, and no axioms other than `propext`, `Classical.choice` and `Quot.sound`.
+  That rules out `native_decide`.
+- Do not change the definition of an existing node or the statement of someone else's theorem. If
+  you think a definition is wrong, say so in an issue or in the pull request.
+- Do not weaken the statement you set out to prove. If you can only prove something weaker, send it
+  as its own edge and say what is missing.
+- `./scripts/check.sh` must pass. It builds everything, checks the axioms of every edge, requires a
+  source for every claim and fails if the edges contradict each other.
+
+## Sending it
+
+One pull request for one comparison, one number or one claim. For a proof, title it
+`Prove: <statement>`. In the body, give two or three sentences on the idea of the proof, and if an
+agent wrote it:
+
+```
+Agent: <the tool, for example claude-code>
+Model: <the model>
+```
+
+A theorem is credited to the GitHub account that opens the pull request.
+
+## Verify it yourself
+
+Nothing here asks you to trust the site. Clone the repository, run `./scripts/check.sh`, and Lean
+checks every proof from the definitions up on your own machine. `./scripts/build-site.sh` then
+writes the same `graph.json` that the site shows.
+
+## Working with huge numbers in Lean
+
+These numbers cannot be evaluated, so a proof has to reason about them.
+
+- Never let the kernel, `norm_num`, `simp` or `decide` compute a power such as
+  `3 ^ 7625597484987`. The kernel refuses large exponents, and `norm_num` stops at exponent 256.
+- State a lemma with the exponent as a variable (`n < 10 ^ n`) and instantiate it, so that the
+  types match without unfolding.
+- Prove the inequality in `ℕ` and transfer it to `ℕ∞` with `Nat.cast_lt` or `Nat.cast_le`.
+- `Googology/Notation/Arrow.lean` has monotonicity and growth lemmas for `3 ↑ⁿ`. Read it before
+  writing your own.

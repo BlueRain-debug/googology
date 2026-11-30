@@ -1,7 +1,7 @@
 import Googology
 
 /-!
-比較グラフを JSON で標準出力に書く。
+Writes the comparison graph to standard output as JSON.
 
     lake build
     lake env lean scripts/Graph.lean > graph.json

@@ -1,46 +1,49 @@
 import Googology.Graph.Attr
 
 /-!
-# グラフの書き出し
+# Exporting the graph
 
-登録された頂点と辺を集め、関数の辺と単調性から数の辺を導き、推移閉包を取って JSON にする。
+Collects the registered nodes and edges, derives number edges from function edges and monotonicity,
+takes the transitive closure and writes everything as JSON.
 
-辺の状態は 2 つ。証明が `sorryAx` に依存しなければ `proved`、依存すれば `claimed`。
-閉包は「証明済みの辺だけ」と「文献主張も含めた全部」の 2 通りを計算する。
+An edge has one of three states. It is `proved` if its proof uses only the standard axioms,
+`claimed` if it depends on `sorryAx`, and `nonstandard` if it uses any other axiom. Only `proved`
+edges count as proved. The closure is computed twice: over the proved edges alone, and over all
+edges.
 -/
 
 open Lean
 
 namespace Googology.Graph
 
-/-- 2 頂点の間で分かっている関係。 -/
+/-- What is known between two nodes. -/
 inductive Cmp
   | none | le | lt
   deriving BEq, Inhabited
 
-/-- 2 つの関係をつなぐ。 -/
+/-- Composes two relations. -/
 def Cmp.comp : Cmp → Cmp → Cmp
   | .none, _ | _, .none => .none
   | .le, .le => .le
   | _, _ => .lt
 
-/-- 2 つの関係のうち強い方。 -/
+/-- The stronger of two relations. -/
 def Cmp.join : Cmp → Cmp → Cmp
   | .lt, _ | _, .lt => .lt
   | .le, _ | _, .le => .le
   | _, _ => .none
 
-/-- 数どうしの辺。`strict` なら `<`、そうでなければ `≤`。 -/
+/-- An edge between numbers: `<` if `strict`, otherwise `≤`. -/
 structure NumEdge where
   lhs : Nat
   rhs : Nat
   strict : Bool
   proved : Bool
-  /-- 元になった定理。数字どうしの大小では `none`。 -/
+  /-- The theorem it comes from. `none` for the order between two numerals. -/
   via : Option Name
   deriving Inhabited
 
-/-- 推移閉包。 -/
+/-- The transitive closure. -/
 def closure (n : Nat) (es : Array NumEdge) : Array (Array Cmp) := Id.run do
   let mut m : Array (Array Cmp) := Array.replicate n (Array.replicate n Cmp.none)
   for i in [0:n] do
@@ -59,7 +62,7 @@ def closure (n : Nat) (es : Array NumEdge) : Array (Array Cmp) := Id.run do
           return row
   return m
 
-/-- 端点の表を作りながら番号を振る。 -/
+/-- The table of endpoints, numbered as they are added. -/
 structure Table where
   nodes : Array Endpoint := #[]
 
@@ -71,8 +74,8 @@ def Table.add (t : Table) (e : Endpoint) : Table × Nat :=
 def applied (f : Endpoint) (k : Nat) : Endpoint :=
   { id := s!"{f.id} {k}", kind := "num", head := f.head, natArg := some k, args := #[toString k] }
 
-/-- 表示名を組み立てる。表示名に `{}` があればそこへ引数を入れ、なければ後ろに括弧で付ける。
-引数のない関数では `{}` を `n` にする。 -/
+/-- Builds a title. The arguments replace `{}` in the title if it has one; otherwise they follow in
+parentheses. For a function without arguments, `{}` becomes `n`. -/
 def fillTitle (t : String) (args : Array String) : String :=
   let joined := ", ".intercalate args.toList
   if (t.splitOn "{}").length > 1 then t.replace "{}" (if args.isEmpty then "n" else joined)
@@ -94,7 +97,36 @@ def Endpoint.toJson (titles : Name → Option String) (e : Endpoint) : Json :=
 
 def statusStr (proved : Bool) : String := if proved then "proved" else "claimed"
 
-/-- ある頂点について、数字による最良の下界と上界を閉包から読む。 -/
+/-- The axioms a proof may use. -/
+def standardAxioms : Array Name := #[``propext, ``Classical.choice, ``Quot.sound]
+
+/-- The state of an edge, from the axioms its proof uses. -/
+def edgeStatus (axioms : Array Name) : String :=
+  if axioms.contains ``sorryAx then "claimed"
+  else if axioms.all standardAxioms.contains then "proved"
+  else "nonstandard"
+
+/-- The docstring of a declaration, the file and lines where it is written, and its source text. -/
+def declInfo (decl : Name) : CoreM (List (String × Json)) := do
+  let env ← getEnv
+  let doc ← findDocString? env decl
+  let docJson : Json := match doc with
+    | some d => Json.str d
+    | none => Json.null
+  let some mod := env.getModuleFor? decl | return [("doc", docJson)]
+  let file := mod.toString.replace "." "/" ++ ".lean"
+  let some ranges ← findDeclarationRanges? decl
+    | return [("doc", docJson), ("module", toJson mod), ("file", file)]
+  let first := ranges.range.pos.line
+  let last := ranges.range.endPos.line
+  let text ← match ← (IO.FS.readFile file).toBaseIO with
+    | .ok t => pure t
+    | .error _ => pure ""
+  let code := "\n".intercalate (((text.splitOn "\n").drop (first - 1)).take (last + 1 - first))
+  return [("doc", docJson), ("module", toJson mod), ("file", file), ("line", first),
+    ("endLine", last), ("code", code)]
+
+/-- Reads from the closure the best lower and upper bounds of a node by numerals. -/
 def literalBounds (nodes : Array Endpoint) (m : Array (Array Cmp)) (i : Nat) :
     Option (Nat × Bool) × Option (Nat × Bool) := Id.run do
   let mut lo : Option (Nat × Bool) := none
@@ -114,25 +146,26 @@ def boundJson (b : Option (Nat × Bool)) : Json :=
   | some (v, strict) => Json.mkObj [("value", v), ("strict", strict)]
   | none => Json.null
 
-/-- グラフ全体を JSON にする。 -/
+/-- The whole graph as JSON. -/
 def buildGraph : CoreM Json := do
   let env ← getEnv
   let nodeDecls := nodeExt.getState env
   let edgeDecls := edgeExt.getState env
   let titles : Name → Option String := fun n => (nodeDecls.find? (·.decl == n)).map (·.title)
-  -- 宣言された辺と、その状態
+  -- The declared edges and their states.
   let mut table : Table := {}
   let mut declared : Array Json := #[]
   let mut numEdges : Array NumEdge := #[]
   let mut fnEdges : Array (EdgeDecl × Bool) := #[]
   for e in edgeDecls do
     let axioms ← collectAxioms e.decl
-    let proved := !axioms.contains ``sorryAx
-    declared := declared.push <| Json.mkObj [
+    let status := edgeStatus axioms
+    let proved := status == "proved"
+    declared := declared.push <| Json.mkObj <| [
       ("decl", toJson e.decl), ("rel", e.rel), ("params", toJson e.params),
-      ("lhs", e.lhs.id), ("rhs", e.rhs.id), ("status", statusStr proved),
+      ("lhs", e.lhs.id), ("rhs", e.rhs.id), ("status", status),
       ("source", match e.source with | some s => Json.str s | none => Json.null),
-      ("axioms", toJson axioms)]
+      ("axioms", toJson axioms)] ++ (← declInfo e.decl)
     let (t₁, i) := table.add e.lhs
     let (t₂, j) := t₁.add e.rhs
     table := t₂
@@ -145,7 +178,7 @@ def buildGraph : CoreM Json := do
       numEdges := numEdges.push { lhs := j, rhs := i, strict := false, proved, via := e.decl }
     else
       fnEdges := fnEdges.push (e, proved)
-  -- 関数の辺から数の辺を導く。宣言済みの端点にだけ当てはめ、連鎖はさせない。
+  -- Number edges from function edges, applied only at declared endpoints and not chained.
   let declaredNodes := table.nodes
   let mut derived : Array Json := #[]
   for (e, proved) in fnEdges do
@@ -169,7 +202,7 @@ def buildGraph : CoreM Json := do
       derived := derived.push <| Json.mkObj [
         ("lhs", l.id), ("rhs", r.id), ("rel", "le"), ("from", toJson e.decl),
         ("status", statusStr proved)]
-  -- 単調性から、同じ関数の値どうしの辺を導く。上で導いた端点も対象にする。
+  -- Edges between values of one function, from monotonicity. Endpoints derived above count too.
   for (e, proved) in fnEdges do
     if e.rel != "mono" && e.rel != "strictMono" then continue
     let strict := e.rel == "strictMono"
@@ -187,14 +220,14 @@ def buildGraph : CoreM Json := do
         ("lhs", table.nodes[i]!.id), ("rhs", table.nodes[j]!.id),
         ("rel", if strict then "lt" else "le"), ("from", toJson e.decl),
         ("status", statusStr proved)]
-  -- 数字どうしの大小
+  -- The order between numerals.
   let nodes := table.nodes
   let lits := (Array.range nodes.size).filterMap fun i => nodes[i]!.lit.map fun v => (v, i)
   let lits := lits.qsort fun x y => x.1 < y.1
   for idx in [1:lits.size] do
     numEdges := numEdges.push
       { lhs := lits[idx-1]!.2, rhs := lits[idx]!.2, strict := true, proved := true, via := none }
-  -- 閉包
+  -- The closures.
   let n := nodes.size
   let mProved := closure n (numEdges.filter (·.proved))
   let mAll := closure n numEdges
@@ -222,7 +255,7 @@ def buildGraph : CoreM Json := do
             settledProved := settledProved + 1
           if mAll[i]![j]! != .none || mAll[j]![i]! != .none then
             settledAll := settledAll + 1
-  -- 閉包の全体(数どうしで、自分自身と数字どうしを除く)
+  -- The whole closure, between numbers, without loops and without pairs of numerals.
   let mut order : Array Json := #[]
   for i in [0:n] do
     for j in [0:n] do
@@ -233,9 +266,14 @@ def buildGraph : CoreM Json := do
             ("lhs", nodes[i]!.id), ("rhs", nodes[j]!.id),
             ("rel", if c == .lt then "lt" else "le"),
             ("status", statusStr (mProved[i]![j]! != .none))]
+  let mut heads : Array Json := #[]
+  for d in nodeDecls do
+    heads := heads.push <| Json.mkObj <|
+      [("decl", toJson d.decl), ("title", fillTitle d.title #[]), ("kind", d.kind)]
+        ++ (← declInfo d.decl)
   return Json.mkObj [
-    ("heads", toJson (nodeDecls.map fun d =>
-      Json.mkObj [("decl", toJson d.decl), ("title", d.title)])),
+    ("lean", Lean.versionString),
+    ("heads", toJson heads),
     ("nodes", toJson (nodes.map (·.toJson titles))),
     ("edges", toJson declared),
     ("derived", toJson derived),
@@ -245,8 +283,34 @@ def buildGraph : CoreM Json := do
     ("stats", Json.mkObj [
       ("pairs", pairs), ("settledProved", settledProved), ("settledWithClaims", settledAll)])]
 
-/-- JSON を標準出力に書く。 -/
+/-- Writes the JSON to standard output. -/
 def printGraph : CoreM Unit := do
   IO.println (← buildGraph).pretty
+
+/-- Fails if the graph breaks a rule: a proof that uses a non-standard axiom, a claim without a
+source, or a set of edges that contradict each other. -/
+def checkGraph : CoreM Unit := do
+  let mut problems : Array String := #[]
+  let mut proved := 0
+  let mut claimed := 0
+  for e in edgeExt.getState (← getEnv) do
+    let axioms ← collectAxioms e.decl
+    match edgeStatus axioms with
+    | "proved" => proved := proved + 1
+    | "claimed" =>
+      claimed := claimed + 1
+      if e.source.isNone then
+        problems := problems.push s!"{e.decl} has no proof and no source"
+    | _ =>
+      let extra := axioms.filter fun a => !standardAxioms.contains a
+      problems := problems.push s!"{e.decl} uses non-standard axioms: {extra}"
+  let graph ← buildGraph
+  if let .ok (ids : Array String) := graph.getObjValAs? (Array String) "contradictions" then
+    for id in ids do
+      problems := problems.push s!"the edges give {id} < {id}"
+  unless problems.isEmpty do
+    let list := "\n".intercalate problems.toList
+    throwError "the comparison graph breaks {problems.size} rule(s):\n{list}"
+  IO.println s!"OK: {proved} proved edges, {claimed} claims with a source, no contradiction."
 
 end Googology.Graph

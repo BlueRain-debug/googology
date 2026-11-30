@@ -1,17 +1,20 @@
 import Googology.Catalog.Arrow
 
 /-!
-# グラハム数
+# Graham's number
 -/
 
 namespace Googology
 
-/-- グラハム数列。`g₀ = 4`、`g_{k+1} = 3 ↑^{g_k} 3`。 -/
+/-- The sequence behind Graham's number: `g₀ = 4` and `g_{k+1} = 3 ↑^{g_k} 3`, two threes with
+`g_k` arrows between them. So `g₁ = 3↑↑↑↑3`. -/
 @[googol_node "g_{}"]
 noncomputable def grahamG : Fn := fun n => ((grahamSeq n : ℕ) : ℕ∞)
 
-/-- グラハム数 `g₆₄`。 -/
-@[googol_node "グラハム数"]
+/-- Graham's number `g₆₄`. Martin Gardner described it in *Scientific American* in 1977 as an upper
+bound, due to Ronald Graham, for a problem in Ramsey theory, and it was long cited as the largest
+number ever used in a mathematical proof. -/
+@[googol_node "Graham's number"]
 noncomputable def graham : Num := ((grahamSeq 64 : ℕ) : ℕ∞)
 
 @[googol_edge]
@@ -26,7 +29,7 @@ theorem grahamG_zero : grahamG 0 = 4 := by
   show ((grahamSeq 0 : ℕ) : ℕ∞) = 4
   exact_mod_cast grahamSeq_zero
 
-/-- トリトリ `3↑↑↑3` は `g₁ = 3↑↑↑↑3` より小さい。 -/
+/-- Tritri `3↑↑↑3` is smaller than `g₁ = 3↑↑↑↑3`. -/
 @[googol_edge]
 theorem tritri_lt_grahamG_one : tritri < grahamG 1 := by
   apply Nat.cast_lt.mpr

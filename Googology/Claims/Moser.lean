@@ -2,15 +2,16 @@ import Googology.Catalog.Graham
 import Googology.Catalog.Moser
 
 /-!
-# 文献にあるが、ここではまだ証明していない比較
+# Comparisons stated in the literature and not yet proved here
 
-`sorry` で言明だけを置く。書き出しでは「文献主張」として、証明済みの辺と区別される。
-証明がついたら `Googology/Catalog` 側へ移す。
+Each one is a statement with `sorry` and a source. The export marks it as "claimed", apart from the
+proved edges. Once it has a proof, it moves to `Googology/Catalog`.
 -/
 
 namespace Googology
 
-@[googol_edge "Wikipedia「Steinhaus–Moser notation」"]
+/-- Moser's number is smaller than Graham's number. -/
+@[googol_edge "Wikipedia, “Steinhaus–Moser notation”"]
 theorem moser_lt_graham : moser < graham := sorry
 
 end Googology

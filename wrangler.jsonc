@@ -1,5 +1,5 @@
-// Cloudflare Workers の静的アセットとして site/ をそのまま配信する。
-// site/graph.json は scripts/build-site.sh で作ってからデプロイする。
+// Serves site/ as static assets on Cloudflare Workers.
+// Create site/graph.json with scripts/build-site.sh before deploying.
 {
   "name": "googology",
   "compatibility_date": "2026-11-01",

@@ -1,71 +1,121 @@
 # googology
 
-巨大数の定義と比較を Lean 4 で形式化し、証明済みの比較を「比較グラフ」として機械で読める形に書き出すライブラリ。
+Large numbers, compared by proof.
 
-## 考え方
+This is a Lean 4 library of large numbers and of the comparisons between them. Every number is a
+definition, every comparison is a theorem, and the result is a *comparison graph* that a web site
+draws without adding anything by hand. A comparison that nobody has proved is listed as open, so
+that someone can prove it.
 
-- **頂点**は数(`Num = ℕ∞`)と関数(`Fn = ℕ → ℕ∞`)。数を `ℕ∞` に置くので、有限性の証明を待たずに定義でき、有限であること(`≠ ⊤`)は別の定理になる。
-- **辺**は型の決まった定理だけ。数どうしは `≤`、`<`、`=`。関数どうしは `Fn.LeFrom N f g`(`N` 以降の各点で `f n ≤ g n`)と `Fn.LeAffine N a b f g`(`f n ≤ g (a * n + b)`)。関数ひとつについては `Monotone f` と `StrictMono f`。
-- **状態**は 2 つ。証明が `sorry` に依存しない辺は「証明済み」、依存する辺は「文献主張」。
+To contribute, read [CONTRIBUTING.md](CONTRIBUTING.md). An AI agent can be pointed at
+[site/join.txt](site/join.txt).
 
-## 構成
+## The idea
 
-| 場所 | 中身 |
+- A **node** is a number (`Num = ℕ∞`) or a function (`Fn = ℕ → ℕ∞`). Because a number lives in
+  `ℕ∞`, it can be defined before anyone has proved that it is finite; finiteness (`≠ ⊤`) is a
+  theorem of its own.
+- An **edge** is a theorem whose statement has one of a few fixed shapes. Between numbers: `≤`,
+  `<`, `=`. Between functions: `Fn.LeFrom N f g` (`f n ≤ g n` for every `n ≥ N`) and
+  `Fn.LeAffine N a b f g` (`f n ≤ g (a * n + b)` for every `n ≥ N`). About one function:
+  `Monotone f` and `StrictMono f`.
+- An edge has a **status**. It is *proved* if its proof uses only the standard axioms (`propext`,
+  `Classical.choice`, `Quot.sound`). It is *claimed* if the proof is `sorry`; a claim must name
+  the source that states it. Anything else is rejected.
+- The **text of a page** is the docstring of the definition. Correcting the history of a number is
+  an edit to a docstring.
+
+## Layout
+
+| Place | Contents |
 |---|---|
-| `Googology/Graph` | 頂点と辺の型、登録用の属性、書き出し |
-| `Googology/Notation` | 表記の定義と補題(矢印表記、多角形表記) |
-| `Googology/Catalog` | 頂点と証明済みの辺 |
-| `Googology/Claims` | 文献にあるが未証明の辺(`sorry` つき) |
+| `Googology/Graph` | The types of nodes and edges, the attributes that register them, the export |
+| `Googology/Notation` | Notations and their lemmas (up-arrows, Steinhaus–Moser polygons) |
+| `Googology/Catalog` | Nodes and proved edges |
+| `Googology/Claims` | Edges stated in the literature and not yet proved here (`sorry`, with a source) |
+| `scripts` | The checker, the export and the deploy script |
+| `site` | The web site: static files that read `graph.json` |
 
-## 登録のしかた
+## Registering nodes and edges
 
 ```lean
-@[googol_node "グーゴル"]
+/-- `10 ^ 100`: a one followed by a hundred zeros. … -/
+@[googol_node "Googol"]
 noncomputable def googol : Num := ((10 ^ 100 : ℕ) : ℕ∞)
 
+/-- A googol is smaller than a googolplex. -/
 @[googol_edge]
-theorem googol_lt_googolplex : googol < googolplex := ...
+theorem googol_lt_googolplex : googol < googolplex :=
+  Nat.cast_lt.mpr (lt_ten_pow_self (10 ^ 100))
 
-@[googol_edge "出典"]
+/-- Moser's number is smaller than Graham's number. -/
+@[googol_edge "Wikipedia, “Steinhaus–Moser notation”"]
 theorem moser_lt_graham : moser < graham := sorry
 ```
 
-表示名に `{}` を入れると、そこへ引数が入る(`"3↑↑{}"` は `3↑↑5` と表示される)。言明の形が合わない定理に `googol_edge` を付けると、登録時にエラーになる。
+`{}` in a title is replaced by the argument: `"3↑↑{}"` is shown as `3↑↑5`. Tagging a theorem whose
+statement has none of the accepted shapes is an error at registration.
 
-## ビルドと書き出し
+## Checking
 
 ```
-lake build
+lake exe cache get
+./scripts/check.sh
+```
+
+`check.sh` builds the library and then checks the graph: no edge may use an axiom outside the
+standard three, every claim must have a source, and the edges must not contradict each other. It
+ends with a line such as
+
+```
+OK: 13 proved edges, 1 claims with a source, no contradiction.
+```
+
+This one script is the whole acceptance test for a proof. Nothing about a proof is judged by a
+person.
+
+## The graph
+
+```
 lake env lean scripts/Graph.lean > graph.json
 ```
 
-`graph.json` には、宣言された辺、関数の辺と単調性から導いた数の辺、推移閉包、数字による最良の上下界、証明済みの辺と食い違う主張、決着した対の数が入る。
+`graph.json` holds the definitions (`heads`, with docstring and source text), the declared edges
+(`edges`, with status, source, axioms and source text), the number edges derived from function
+edges and monotonicity (`derived`), the transitive closure (`order`), the best bounds of each
+number by numerals (`bounds`), the claims that contradict proved edges (`contradictions`) and the
+count of settled pairs (`stats`).
 
-## 表示ページ
+## The site
 
-`site/index.html` が、書き出した `graph.json` だけをもとに比較グラフを描く。ライブラリや外部のスクリプトは使っていない。
+`site/` is a static page with no build step and no dependencies. It draws everything from
+`graph.json`.
 
 ```
 ./scripts/build-site.sh
 python3 -m http.server 8765 --directory site
 ```
 
-`build-site.sh` はライブラリをビルドして `site/graph.json` を書き出す。このファイルは生成物なのでリポジトリには入れない。
+`build-site.sh` builds the library and writes `site/graph.json`. That file is generated and is not
+kept in the repository.
 
-ページに出るもの:
+| Page | Shows |
+|---|---|
+| Home | The counts, the ladder of proved comparisons, where to start |
+| Numbers, and a page per number | The docstring, the definition in Lean, what is proved, claimed and open about it |
+| Open comparisons, and a page per pair | The exact Lean statement to prove, what is known about both sides, a line to hand to an agent |
+| Theorems, and a page per theorem | The statement and proof as written, the axioms it uses |
+| Contribute | How to take part, with an agent or by hand |
 
-- 証明済みの比較だけでつながる、いちばん長い鎖(上ほど大きい)
-- 鎖の中での位置が決まりきっていない数と、その分かっている範囲
-- 証明待ちの文献主張と、大小の手がかりがない対
-- 証明済みの辺と、対応する Lean の定理の名前
+## Deploying to Cloudflare
 
-## Cloudflare へのデプロイ
-
-`site/` を Cloudflare Workers の静的アセットとして配信する。設定は `wrangler.jsonc` にある。
+`site/` is served as the static assets of a Cloudflare Worker. The configuration is in
+`wrangler.jsonc`.
 
 ```
 npx wrangler login
 ./scripts/deploy-site.sh
 ```
 
-`deploy-site.sh` は `build-site.sh` を実行してから `npx wrangler deploy` を呼ぶ。Lean のビルドは手元で済ませ、Cloudflare には出来上がったファイルだけを送る。
+`deploy-site.sh` runs `build-site.sh` and then `npx wrangler deploy`. Lean is built on your machine;
+Cloudflare receives only the finished files.
