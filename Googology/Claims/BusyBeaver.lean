@@ -6,7 +6,7 @@ import Googology.Catalog.Bowers
 namespace Googology
 
 /-- The five-state productivity champion leaves 4,098 marked squares at halt. -/
-@[googol_edge "The bbchallenge project, BB(5), productivity result for five states. https://wiki.bbchallenge.org/wiki/BB(5)"]
+@[googol_edge "Blanchard et al., Determination of the fifth Busy Beaver value, Theorem 6.1 (productivity). https://arxiv.org/abs/2509.12337"]
 theorem busyBeaver_five : busyBeaver 5 = 4098 := by sorry
 
 /-- Kropitz's six-state machine of May 2022 halts with more than 10↑↑15 ones. In particular the

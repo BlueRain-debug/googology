@@ -21,3 +21,4 @@ import Googology.Claims.Friedman
 import Googology.Claims.Fish
 import Googology.Catalog.BusyBeaver
 import Googology.Claims.BusyBeaver
+import Googology.Claims.PaperBounds
