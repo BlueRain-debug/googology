@@ -1,6 +1,18 @@
 {
   "about": "Numbers and functions that the literature names and that have no definition in the Lean library yet. Each one is a task: define it under Googology/Catalog with @[googol_node], with its source in the docstring. \"name\" is the suggested Lean name; defined entries leave the wanted list. Research plans stay visible after definition. \"needs\" says what the definition takes: \"library\" (what Googology/Notation already has), \"notation\" (a new notation, a recursive definition), \"theory\" (proving finiteness needs a theorem) or \"semantics\" (a formal model of a language or of machines). A person decides which numbers get on this list: propose one in an issue (https://github.com/yhay81/googology/issues/new?template=number.yml). A pull request that defines a number leaves this file as it is.",
   "wanted": [
+    { "name": "busyBeaverOneJump", "title": "Super Busy Beaver BB₁(n)", "kind": "fn", "needs": "semantics",
+      "about": "Longest halting run of an n-state machine that can ask whether an ordinary program halts.",
+      "source": "Scott Aaronson, The Busy Beaver Frontier (2020), §3", "url": "https://scottaaronson.com/bb.pdf#page=6" },
+    { "name": "busyBeaverTwoJumps", "title": "Second oracle Busy Beaver BB₂(n)", "kind": "fn", "needs": "semantics",
+      "about": "Allow queries about halting for machines that already have a halting oracle.",
+      "source": "Scott Aaronson, The Busy Beaver Frontier (2020), §3", "url": "https://scottaaronson.com/bb.pdf#page=6" },
+    { "name": "busyBeaverThreeJumps", "title": "Third oracle Busy Beaver BB₃(n)", "kind": "fn", "needs": "semantics",
+      "about": "Maximize running time with access to the third Turing jump.",
+      "source": "Scott Aaronson, The Busy Beaver Frontier (2020), §3", "url": "https://scottaaronson.com/bb.pdf#page=6" },
+    { "name": "busyBeaverOmega", "title": "Limit oracle Busy Beaver BBω(n)", "kind": "fn", "needs": "semantics",
+      "about": "A query specifies any finite jump level and a program code. Take the longest halting run with that oracle.",
+      "source": "Scott Aaronson, The Busy Beaver Frontier (2020), §3", "url": "https://scottaaronson.com/bb.pdf#page=6" },
     { "name": "goucherTreeBound", "title": "Goucher’s iterated weak-tree bound", "kind": "num", "needs": "theory",
       "about": "Apply f five times to eight, with f(n) the n-fold iterate of the unlabelled tree function at seven. This is the lower bound in Theorem 1.",
       "source": "Adam P. Goucher, Fast-growing functions revisited (2020), Theorem 1", "url": "https://cp4space.hatsya.com/2020/07/24/fast-growing-functions-revisited/" },
