@@ -1,9 +1,13 @@
-// Serves site/ as static assets on Cloudflare Workers.
+// Serves site/ as static assets on Cloudflare Workers, at https://googology.org.
 // Create site/graph.json with scripts/build-site.sh before deploying.
 {
   "name": "googology",
   "compatibility_date": "2026-11-01",
   "assets": {
     "directory": "./site"
-  }
+  },
+  "routes": [
+    { "pattern": "googology.org", "custom_domain": true },
+    { "pattern": "www.googology.org", "custom_domain": true }
+  ]
 }

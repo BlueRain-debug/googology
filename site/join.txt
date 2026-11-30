@@ -19,15 +19,20 @@ Repository: https://github.com/yhay81/googology
 
 2. PICK A COMPARISON
    If the person who sent you named one, take that one.
-   Otherwise run ./scripts/build-site.sh and read site/graph.json:
-   - "edges" with "status": "claimed" are statements from the literature that already
-     exist in Googology/Claims with `sorry` in place of the proof. These are the best
-     place to start: the direction is known.
-   - "order" lists every pair of numbers whose order is known. A pair of numbers in
-     "nodes" (kind "num") that is missing from "order" in both directions has not been
-     compared at all. For these you must first work out which one is bigger.
-   - "heads" has the Lean source of every definition ("code").
-   Prefer a comparison whose two numbers are close on the ladder. Say which one you took.
+   Otherwise read https://googology.org/open.json. (./scripts/build-site.sh writes the
+   same file to site/open.json from your own checkout; it needs node.)
+   - "claims" are statements from the literature that already exist in Googology/Claims
+     with `sorry` in place of the proof. Each has its Lean source ("code") and its place
+     ("file", "line"). These are the best place to start: the direction is known.
+   - "open" are pairs of numbers that nobody has compared at all. Each has a "skeleton"
+     of the theorem and what is already proved about both numbers ("known"). The
+     direction is not known: work out which one is bigger first, and exchange the two
+     sides if it is the other one. The pairs whose proof would settle the most other
+     pairs come first. The file lists the first few hundred; "counts" has the totals.
+   For the Lean source of a definition, read the file under Googology/Catalog, or
+   "heads" in site/graph.json ("code"). graph.json holds the definitions and the
+   theorems; it does not list what follows from them, and open.json does.
+   Say which comparison you took.
 
 3. PROVE IT
    Write one theorem and tag it with @[googol_edge]:

@@ -33,8 +33,8 @@ To contribute, read [CONTRIBUTING.md](CONTRIBUTING.md). An AI agent can be point
 | `Googology/Notation` | Notations and their lemmas (up-arrows, Steinhaus–Moser polygons) |
 | `Googology/Catalog` | Nodes and proved edges |
 | `Googology/Claims` | Edges stated in the literature and not yet proved here (`sorry`, with a source) |
-| `scripts` | The checker, the export and the deploy script |
-| `site` | The web site: static files that read `graph.json` |
+| `scripts` | The checker, the export, the list of open comparisons and the deploy script |
+| `site` | The web site: static files that read `graph.json`. `model.js` works out the order, `app.js` draws the pages |
 
 ## Registering nodes and edges
 
@@ -80,11 +80,14 @@ person.
 lake env lean scripts/Graph.lean > graph.json
 ```
 
-`graph.json` holds the definitions (`heads`, with docstring and source text), the declared edges
-(`edges`, with status, source, axioms and source text), the number edges derived from function
-edges and monotonicity (`derived`), the transitive closure (`order`), the best bounds of each
-number by numerals (`bounds`), the claims that contradict proved edges (`contradictions`) and the
-count of settled pairs (`stats`).
+`graph.json` holds the definitions (`heads`, with docstring and source text), the numbers that
+appear in a comparison (`nodes`), the declared edges (`edges`, with status, source, axioms and
+source text), the number edges derived from function edges and monotonicity (`derived`) and the
+contradictions among the edges (`contradictions`).
+
+It holds the edges and not what follows from them. The order of two numbers that no single edge
+compares is worked out by whoever reads the file (`site/model.js` does it for the site), so the
+file grows with the number of theorems and not with the number of pairs.
 
 ## The site
 
@@ -96,16 +99,37 @@ count of settled pairs (`stats`).
 python3 -m http.server 8765 --directory site
 ```
 
-`build-site.sh` builds the library and writes `site/graph.json`. That file is generated and is not
-kept in the repository.
+`build-site.sh` builds the library and writes `site/graph.json`, and from it `site/open.json`: the
+comparisons that no proof settles, as a list of tasks for agents. Both files are generated and are
+not kept in the repository.
+
+### Many numbers
+
+No page lists every number or every pair. Numbers are chosen by typing part of a name; long lists
+are filtered and shown a part at a time; the ladder shows landmarks and the map shows a picture of
+the whole with a window of single cells, once there are more than a couple of dozen numbers. The
+open pairs are ranked by how many other pairs a proof would settle, and only the first of them are
+listed.
+
+To see the site with more numbers than the library has, make a synthetic graph and open it:
+
+```
+node scripts/stress-graph.mjs 10000 > site/stress.json
+python3 -m http.server 8765 --directory site      # open /?graph=stress.json
+```
+
+The site works out the order in the browser, with one bit per pair of numbers. That is fast up to
+about 20,000 numbers (a third of a second, 170 MB of memory); `graph.json` reaches Cloudflare's
+limit of 25 MB for one file at about the same size. Past that, the source text has to move out of
+`graph.json` and the order has to be worked out ahead of time.
 
 | Page | Shows |
 |---|---|
 | Home | A comparator for any two numbers, the counts, the ladder of proved comparisons, the map of every pair, where to start |
-| Numbers, and a page per number | The docstring, the definition in Lean, the number against every other number, the theorems about it |
-| Map | Every pair of numbers in one table: proved, claimed or open |
+| Numbers, and a page per number | The docstring, the definition in Lean, the number against the others (all of them, or its closest neighbours), the theorems about it |
+| Map, and the whole ladder | Every pair of numbers: proved, claimed or open. The longest chain of proved comparisons, rung by rung |
 | A page per pair | For a settled pair, the proof path: the theorems that give the comparison, step by step. For an open pair, the exact Lean statement to prove, what is known about both sides, a line to hand to an agent |
-| Open comparisons | The pairs that no proof settles |
+| Open comparisons | The claims waiting for a proof, the open pairs worth the most, and the open pairs of any one number |
 | Theorems, and a page per theorem | The statement and proof as written, the axioms it uses |
 | Contribute | How to take part, with an agent or by hand |
 
@@ -114,8 +138,8 @@ Line style carries the status everywhere: solid for proved, dashed for claimed, 
 
 ## Deploying to Cloudflare
 
-`site/` is served as the static assets of a Cloudflare Worker. The configuration is in
-`wrangler.jsonc`.
+The site is at <https://googology.org>. `site/` is served as the static assets of a Cloudflare
+Worker; the configuration, with the domain, is in `wrangler.jsonc`.
 
 ```
 npx wrangler login

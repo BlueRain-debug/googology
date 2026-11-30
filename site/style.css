@@ -247,13 +247,6 @@ ul.plain li { margin-bottom: 8px; }
 .cmp .head { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--line); }
 .cmp .picks { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: center; padding: 18px 18px 6px; }
 .cmp .picks .vs { font: italic 400 17px var(--serif); color: var(--ink-3); }
-.cmp select {
-  width: 100%; appearance: none; -webkit-appearance: none; cursor: pointer;
-  font: 500 17px/1.2 var(--serif); color: var(--ink); background-color: var(--paper);
-  border: 1px solid var(--line-2); border-radius: 2px; padding: 11px 30px 11px 12px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 11px center; background-size: 10px 6px; text-overflow: ellipsis;
-}
 .cmp .quick { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 4px 18px 0; font-size: 13px; }
 .cmp .quick button { border: 0; background: none; padding: 0; color: var(--ink-2); font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 .cmp .quick button:hover { color: var(--ink); }
@@ -492,6 +485,58 @@ dialog#search .none { padding: 18px 20px; margin: 0; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 
+/* ---------- pieces for a register with many numbers ---------- */
+
+/* A field for choosing one number by typing part of its name. */
+.pick { position: relative; min-width: 0; }
+.pick input, input.filter {
+  width: 100%; font: 500 17px/1.2 var(--serif); color: var(--ink); background-color: var(--paper);
+  border: 1px solid var(--line-2); border-radius: 2px; padding: 11px 12px; text-overflow: ellipsis;
+}
+.pick input { padding-right: 30px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; background-size: 10px 6px; }
+.pick input::placeholder, input.filter::placeholder { color: var(--ink-3); font-weight: 400; }
+.pick input:focus, input.filter:focus { outline: 2px solid var(--ink); outline-offset: -1px; }
+.pick .menu { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); list-style: none; margin: 0; padding: 4px 0; max-height: 320px; overflow-y: auto; background: var(--sheet); border: 1px solid var(--ink); border-radius: 2px; box-shadow: 6px 6px 0 var(--shadow); }
+.pick .menu li { display: flex; gap: 10px; align-items: baseline; padding: 8px 12px; cursor: pointer; }
+.pick .menu li .t { font: 400 17px/1.3 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick .menu li .eq { font: 400 13px/1.3 var(--sans); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
+.pick .menu li[aria-selected="true"], .pick .menu li[data-i]:hover { background: var(--ink); color: var(--paper); }
+.pick .menu li[aria-selected="true"] .eq, .pick .menu li[data-i]:hover .eq { color: inherit; opacity: 0.7; }
+.pick .menu li.none { cursor: default; color: var(--ink-2); font: italic 400 16px var(--serif); }
+
+/* The row above a long list: a filter, and choices of which part and in which order. */
+.controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 0 0 22px; }
+.controls input.filter, .controls .pick { flex: 1 1 260px; max-width: 420px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line-2); border-radius: 2px; background: var(--paper); }
+.seg button { border: 0; background: none; color: var(--ink-2); font: 500 13px/1 var(--sans); padding: 10px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.pager { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-top: 16px; }
+.pager[hidden] { display: none; }
+.meta-row { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; margin: 14px 0; }
+
+/* A stretch of the ladder that is not drawn. */
+.step.gap::before { display: none; }
+.step.gap { min-height: 46px; }
+.step.gap a b { color: var(--ink-3); background: none; padding: 3px 3px; font-size: 15px; }
+.chain .skip { font: 400 13px var(--sans); color: var(--ink-3); white-space: nowrap; }
+.versus li.skip > div { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; align-items: center; padding: 7px 4px; }
+.versus li.skip .nm { font: 400 13.5px/1.3 var(--sans); color: var(--ink-3); }
+.path li.via.gap { border-left-style: dotted; }
+
+/* The whole map as one picture, with a frame over the part drawn cell by cell. */
+.mapbig { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 26px; align-items: start; margin-bottom: 22px; }
+.mapbig p { margin: 0 0 12px; font-size: 14px; color: var(--ink-2); max-width: 46ch; }
+.mapbig .pick { max-width: 340px; }
+.overview { position: relative; aspect-ratio: 1; border: 1px solid var(--line-2); background: var(--sheet); cursor: crosshair; overflow: hidden; }
+.overview canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+:root[data-theme="dark"] .overview canvas { filter: invert(1); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .overview canvas { filter: invert(1); } }
+.overview .frame { position: absolute; box-sizing: border-box; min-width: 9px; min-height: 9px; border: 2px solid var(--signal); background: var(--signal-wash); pointer-events: none; }
+.arrows { display: flex; gap: 6px; margin: 12px 0; }
+.arrows .btn { min-width: 38px; justify-content: center; }
+
 /* ---------- small screens ---------- */
 
 @media (max-width: 1020px) {
@@ -519,6 +564,8 @@ dialog#search .none { padding: 18px 20px; margin: 0; }
   .sec .no { margin-bottom: 8px; }
   .sec p { grid-column: 1; }
   .cmp .picks { grid-template-columns: minmax(0, 1fr); }
+  .mapbig { grid-template-columns: minmax(0, 1fr); }
+  .overview { max-width: 320px; }
   .cmp .picks .vs { text-align: center; }
   .matrix th.row { font-size: 14px; max-width: 116px; overflow: hidden; text-overflow: ellipsis; padding-right: 8px; }
   .matrix th.col, .matrix td { width: 38px; min-width: 38px; }

@@ -21,7 +21,8 @@ const el = (tag, attrs = {}, ...children) => {
 };
 const short = (d) => String(d).replace(/^Googology\./, "");
 const enc = encodeURIComponent;
-const count = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
+const fmt = (n) => Number(n).toLocaleString("en-US");
+const count = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many || one + "s"}`;
 const fileUrl = (x) => `${REPO}/blob/main/${x.file}${x.line ? `#L${x.line}-L${x.endLine}` : ""}`;
 const plain = (text) => String(text || "").replace(/[`*]/g, "").replace(/\s+/g, " ").trim();
 const firstSentence = (text) => {
@@ -113,172 +114,13 @@ function codeBlock(code, { lang = "lean", caption, href } = {}) {
     el("pre", {}, highlight(code, lang)));
 }
 
-// ---------- the model: everything the pages need, computed once from graph.json ----------
-
-function buildModel(g) {
-  const byId = new Map(g.nodes.map((n) => [n.id, n]));
-  const nums = g.nodes.filter((n) => n.kind === "num");
-  const order = new Map(g.order.map((e) => [e.lhs + "|" + e.rhs, e]));
-  const isLit = (n) => n.lit != null;
-  // A numeral can exceed what a JSON number holds, so its value is read from the title.
-  const litValue = (n) => BigInt(n.title);
-
-  // "le" or "lt" when a is known to be at most b.
-  const rel = (a, b, withClaims) => {
-    if (a.id === b.id) return "le";
-    if (isLit(a) && isLit(b)) {
-      const x = litValue(a), y = litValue(b);
-      return x < y ? "lt" : x === y ? "le" : null;
-    }
-    const e = order.get(a.id + "|" + b.id);
-    if (!e) return null;
-    if (!withClaims && e.status !== "proved") return null;
-    return e.rel;
-  };
-
-  // Numbers proved equal form one class.
-  const parent = new Map(nums.map((n) => [n.id, n.id]));
-  const find = (x) => { while (parent.get(x) !== x) x = parent.get(x); return x; };
-  for (const a of nums) for (const b of nums) {
-    if (a.id < b.id && rel(a, b, false) && rel(b, a, false)) parent.set(find(a.id), find(b.id));
-  }
-  const groups = new Map();
-  for (const n of nums) {
-    const r = find(n.id);
-    if (!groups.has(r)) groups.set(r, []);
-    groups.get(r).push(n);
-  }
-  // Within a class: a named number first, then an applied function, then a numeral.
-  const rank = (n) => (isLit(n) ? 2 : n.natArg == null ? 0 : 1);
-  const classes = [...groups.values()].map((ms) => ms.sort((x, y) => rank(x) - rank(y) || x.title.length - y.title.length));
-  const classOf = new Map();
-  classes.forEach((C) => C.forEach((n) => classOf.set(n.id, C)));
-  const cRel = (A, B, withClaims) => rel(A[0], B[0], withClaims);
-  const below = (A, B, withClaims) => A !== B && cRel(A, B, withClaims) && !cRel(B, A, withClaims);
-  const name = (C) => C[0].title;
-
-  // Smallest first, as far as the proofs say.
-  const sorted = classes
-    .map((C) => ({ C, n: classes.filter((D) => below(D, C, false)).length, m: classes.filter((D) => below(D, C, true)).length }))
-    .sort((x, y) => x.n - y.n || x.m - y.m)
-    .map((x) => x.C);
-
-  // The longest proved chain is the spine of the ladder.
-  const best = sorted.map(() => 1), prev = sorted.map(() => -1);
-  for (let i = 0; i < sorted.length; i++) for (let j = 0; j < i; j++) {
-    if (below(sorted[j], sorted[i], false) && best[j] + 1 > best[i]) { best[i] = best[j] + 1; prev[i] = j; }
-  }
-  let end = 0;
-  for (let i = 1; i < sorted.length; i++) if (best[i] > best[end]) end = i;
-  const chain = [];
-  for (let i = end; i >= 0; i = prev[i]) chain.unshift(sorted[i]);
-  const inChain = new Set(chain);
-  const floating = sorted.filter((C) => !inChain.has(C));
-
-  // Where a class off the chain sits along the chain.
-  const span = (F, withClaims) => {
-    let lo = null, hi = null;
-    chain.forEach((C, i) => {
-      if (cRel(C, F, withClaims)) lo = i;
-      if (hi == null && cRel(F, C, withClaims)) hi = i;
-    });
-    return { lo, hi };
-  };
-
-  // The closest proved neighbours of a class.
-  const nearestBelow = (C) => {
-    const B = classes.filter((D) => below(D, C, false));
-    return B.filter((D) => !B.some((E) => below(D, E, false)));
-  };
-  const nearestAbove = (C) => {
-    const A = classes.filter((D) => below(C, D, false));
-    return A.filter((D) => !A.some((E) => below(E, D, false)));
-  };
-
-  // What is known about a pair, read from A to B.
-  const pairInfo = (A, B) => {
-    if (A === B) return { state: "same", sym: "=" };
-    for (const withClaims of [false, true]) {
-      const ab = cRel(A, B, withClaims), ba = cRel(B, A, withClaims);
-      if (!ab && !ba) continue;
-      const state = withClaims ? "claimed" : "proved";
-      if (ab && ba) return { state, sym: "=", lo: A, hi: B, strict: false };
-      const strict = (ab || ba) === "lt";
-      return ab ? { state, sym: strict ? "<" : "≤", lo: A, hi: B, strict } : { state, sym: strict ? ">" : "≥", lo: B, hi: A, strict };
-    }
-    return { state: "open", sym: "?" };
-  };
-  const pairHref = (A, B) => `#/pair/${enc(A[0].id)}/${enc(B[0].id)}`;
-
-  // The steps a comparison can be built from: declared theorems, their instances, and arithmetic.
-  const adj = new Map();
-  const link = (from, to, step) => { if (!adj.has(from)) adj.set(from, []); adj.get(from).push({ from, to, ...step }); };
-  const isNum = (id) => byId.get(id) && byId.get(id).kind === "num";
-  const symOf = (r) => (r === "lt" ? "<" : r === "eq" ? "=" : "≤");
-  for (const e of g.edges) {
-    if (!isNum(e.lhs) || !isNum(e.rhs) || !["lt", "le", "eq"].includes(e.rel)) continue;
-    const step = { sym: symOf(e.rel), strict: e.rel === "lt", proved: e.status === "proved", decl: e.decl, edge: e };
-    link(e.lhs, e.rhs, step);
-    if (e.rel === "eq") link(e.rhs, e.lhs, step);
-  }
-  for (const d of g.derived) {
-    const step = { sym: symOf(d.rel), strict: d.rel === "lt", proved: d.status === "proved", decl: d.from, derived: true };
-    link(d.lhs, d.rhs, step);
-    if (d.rel === "eq") link(d.rhs, d.lhs, step);
-  }
-  const lits = nums.filter(isLit);
-  for (const a of lits) for (const b of lits) {
-    if (litValue(a) < litValue(b)) link(a.id, b.id, { sym: "<", strict: true, proved: true, arith: true });
-  }
-  // The shortest list of steps from a to b; with wantStrict, one that has a strict step.
-  const path = (a, b, withClaims, wantStrict) => {
-    const key = (id, s) => id + "\u0000" + (s ? 1 : 0);
-    const seen = new Map([[key(a, false), null]]);
-    const queue = [[a, false]];
-    while (queue.length) {
-      const [id, s] = queue.shift();
-      if (id === b && (s || !wantStrict)) {
-        const steps = [];
-        for (let k = key(id, s); seen.get(k); k = seen.get(k).back) steps.unshift(seen.get(k).step);
-        return steps;
-      }
-      for (const step of adj.get(id) || []) {
-        if (!withClaims && !step.proved) continue;
-        const s2 = s || step.strict, k = key(step.to, s2);
-        if (seen.has(k)) continue;
-        seen.set(k, { back: key(id, s), step });
-        queue.push([step.to, s2]);
-      }
-    }
-    return null;
-  };
-  const stepsOf = (info) => (info.lo ? path(info.lo[0].id, info.hi[0].id, info.state === "claimed", info.strict) || [] : []);
-
-  // The tasks: pairs of classes that no proof settles.
-  const tasks = [];
-  let pairCount = 0;
-  for (let i = 0; i < classes.length; i++) for (let j = i + 1; j < classes.length; j++) {
-    let A = classes[i], B = classes[j];
-    if (A.every(isLit) && B.every(isLit)) continue;
-    pairCount++;
-    if (cRel(A, B, false) || cRel(B, A, false)) continue;
-    const ab = cRel(A, B, true), ba = cRel(B, A, true);
-    if (!ab && ba) [A, B] = [B, A];
-    const ids = (C) => new Set(C.map((n) => n.id));
-    const a = ids(A), b = ids(B);
-    const claims = g.edges.filter((e) => e.status !== "proved" && ((a.has(e.lhs) && b.has(e.rhs)) || (b.has(e.lhs) && a.has(e.rhs))));
-    tasks.push({ A, B, kind: ab || ba ? "claimed" : "open", rel: ab || ba || null, claims, href: pairHref(A, B) });
-  }
-  tasks.sort((x, y) => (x.kind === "claimed" ? 0 : 1) - (y.kind === "claimed" ? 0 : 1));
-  const tasksOfHead = (decl) => tasks.filter((t) => [...t.A, ...t.B].some((n) => n.head === decl));
-  const edgesOfHead = (decl) => g.edges.filter((e) => (byId.get(e.lhs) || {}).head === decl || (byId.get(e.rhs) || {}).head === decl);
-
-  return { g, byId, nums, isLit, classes, classOf, sorted, cRel, below, name, chain, floating, span, nearestBelow, nearestAbove, pairInfo, pairHref, stepsOf, tasks, pairCount, tasksOfHead, edgesOfHead };
-}
-
 // ---------- shared pieces ----------
 
+// The model is built by model.js. Above this many classes of numbers, a page shows a part of a
+// list and a way to the rest, never the whole of it.
 let M;
+const SMALL = 24;
+const isBig = () => M.classes.length > SMALL;
 const T = (id) => (M.byId.get(id) ? M.byId.get(id).title : id);
 const headHref = (decl) => `#/n/${enc(short(decl))}`;
 const theoremHref = (decl) => `#/t/${enc(short(decl))}`;
@@ -286,6 +128,7 @@ const nodeLink = (n, text) => (n && n.head ? el("a", { href: headHref(n.head) },
 const leanExpr = (n) => (n.lit != null ? `(${n.title} : ℕ∞)` : n.natArg != null ? `${short(n.head)} ${n.natArg}` : short(n.head));
 const leanName = (n) => (n.lit != null ? n.title : n.natArg != null ? `${short(n.head)}_${n.natArg}` : short(n.head));
 const theoremsIn = (steps) => [...new Set(steps.filter((s) => s.decl).map((s) => s.decl))];
+const terms = (text) => M.fold(text).split(/\s+/).filter(Boolean);
 
 function edgeText(e) {
   const L = T(e.lhs), R = T(e.rhs);
@@ -302,45 +145,142 @@ function edgeText(e) {
 }
 
 const classNames = (C) => C.map((n, i) => [i ? " = " : null, nodeLink(n)]);
-const classList = (Cs, none) => (Cs.length ? Cs.map((C, i) => [i ? ", " : null, nodeLink(C[0])]) : el("span", { class: "muted" }, none));
+const classList = (Cs, none, most = 8) => (Cs.length
+  ? [Cs.slice(0, most).map((C, i) => [i ? ", " : null, nodeLink(C[0])]), Cs.length > most ? el("span", { class: "muted" }, ` and ${fmt(Cs.length - most)} more`) : null]
+  : el("span", { class: "muted" }, none));
 
+// A long list is drawn a part at a time, so a page stays light however long the list grows.
+function paged(items, draw, { step = 40, into } = {}) {
+  const box = into || el("div");
+  const more = el("button", { type: "button", class: "btn ghost small" });
+  const foot = el("div", { class: "pager" });
+  let shown = 0;
+  const add = () => {
+    const part = items.slice(shown, shown + step);
+    box.append(...part.map(draw));
+    shown += part.length;
+    const left = items.length - shown;
+    more.textContent = `Show ${fmt(Math.min(step, left))} more`;
+    foot.replaceChildren(...(left > 0 ? [more, el("span", { class: "fine" }, `${fmt(shown)} of ${fmt(items.length)}`)] : []));
+    foot.hidden = left <= 0;
+  };
+  more.addEventListener("click", add);
+  add();
+  return { box, foot };
+}
+
+// A row of choices, one of which is on.
+function choice(label, options, onPick) {
+  const box = el("div", { class: "seg", role: "group", "aria-label": label });
+  options.forEach((o, i) => {
+    const b = el("button", { type: "button", "aria-pressed": i === 0 ? "true" : "false" }, o.label);
+    b.addEventListener("click", () => {
+      for (const x of box.children) x.setAttribute("aria-pressed", x === b ? "true" : "false");
+      onPick(o);
+    });
+    box.append(b);
+  });
+  return box;
+}
+
+function filterField(placeholder, onType) {
+  const input = el("input", { type: "search", class: "filter", placeholder, "aria-label": placeholder, autocomplete: "off", spellcheck: "false" });
+  let timer;
+  input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => onType(input.value), 90); });
+  return input;
+}
+
+// A field for choosing a number by typing part of its name. It never lists more than thirty.
+function picker(label, onPick, placeholder = "Type a name…") {
+  const input = el("input", { type: "text", role: "combobox", "aria-label": label, "aria-expanded": "false", "aria-autocomplete": "list", autocomplete: "off", spellcheck: "false", placeholder });
+  const menu = el("ul", { class: "menu", role: "listbox" });
+  menu.hidden = true;
+  let value = null, found = [], at = 0;
+  const draw = (query) => {
+    found = M.findClasses(query, 30);
+    at = 0;
+    menu.replaceChildren(...(found.length
+      ? found.map((C, i) => el("li", { role: "option", "aria-selected": i === 0 ? "true" : "false", "data-i": i },
+          el("span", { class: "t" }, nm(M.name(C))), C.length > 1 ? el("span", { class: "eq" }, "= ", nm(C[1].title)) : null))
+      : [el("li", { class: "none" }, "No number by that name.")]));
+    menu.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+  };
+  const close = () => { menu.hidden = true; input.setAttribute("aria-expanded", "false"); input.value = value ? M.name(value) : ""; };
+  const pick = (C) => { value = C; close(); onPick(C); };
+  const move = (d) => {
+    if (!found.length) return;
+    at = (at + d + found.length) % found.length;
+    [...menu.children].forEach((li, i) => li.setAttribute("aria-selected", i === at ? "true" : "false"));
+    menu.children[at].scrollIntoView({ block: "nearest" });
+  };
+  input.addEventListener("focus", () => { input.select(); draw(""); });
+  input.addEventListener("input", () => draw(input.value));
+  input.addEventListener("blur", close);
+  input.addEventListener("keydown", (ev) => {
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); if (menu.hidden) draw(""); else move(ev.key === "ArrowDown" ? 1 : -1); }
+    else if (ev.key === "Enter" && !menu.hidden && found[at]) { ev.preventDefault(); pick(found[at]); }
+    else if (ev.key === "Escape" && !menu.hidden) { ev.preventDefault(); close(); }
+  });
+  menu.addEventListener("mousedown", (ev) => {
+    ev.preventDefault();
+    const li = ev.target.closest("li[data-i]");
+    if (li) { pick(found[li.dataset.i]); input.blur(); }
+  });
+  return { node: el("div", { class: "pick" }, input, menu), get: () => value, set: (C) => { value = C; input.value = C ? M.name(C) : ""; } };
+}
+
+const relSym = (t) => (t.kind === "claimed" ? (t.rel === "lt" ? "<" : t.rel === "eq" ? "=" : "≤") : "?");
 function taskItem(t) {
   return el("li", {}, el("a", { href: t.href },
-    el("span", { class: "pair" }, nm(M.name(t.A)), sym(t.kind === "claimed" ? (t.rel === "lt" ? "<" : "≤") : "?"), nm(M.name(t.B))),
+    el("span", { class: "pair" }, nm(M.name(t.A)), sym(relSym(t)), nm(M.name(t.B))),
     status(t.kind, t.kind === "claimed" ? "Claimed" : "Not compared"),
     el("span", { class: "go" }, "Prove it →")));
 }
 const taskList = (ts) => el("ul", { class: "rows" }, ts.map(taskItem));
-
-function edgeTable(edges) {
-  return el("div", { class: "table-wrap" }, el("table", { class: "list" },
-    el("thead", {}, el("tr", {}, el("th", { class: "tag" }, "Statement"), el("th", { class: "tag" }, "Status"), el("th", { class: "tag" }, "Lean theorem"))),
-    el("tbody", {}, edges.map((e) => el("tr", {},
-      el("td", { class: "stmt" }, el("a", { href: theoremHref(e.decl) }, nm(edgeText(e)))),
-      el("td", {}, status(e.status, e.status === "proved" ? "Proved" : null)),
-      el("td", {}, el("a", { href: theoremHref(e.decl) }, el("code", {}, short(e.decl)))))))));
+function pagedTasks(ts, step = 25) {
+  const { box, foot } = paged(ts, taskItem, { step, into: el("ul", { class: "rows" }) });
+  return [box, foot];
 }
 
+const edgeRow = (e) => el("tr", {},
+  el("td", { class: "stmt" }, el("a", { href: theoremHref(e.decl) }, nm(edgeText(e)))),
+  el("td", {}, status(e.status, e.status === "proved" ? "Proved" : null)),
+  el("td", {}, el("a", { href: theoremHref(e.decl) }, el("code", {}, short(e.decl)))));
+const derivedRow = (e) => el("tr", {},
+  el("td", { class: "stmt" }, nm(edgeText(e))), el("td", {}, status(e.status, e.status === "proved" ? "Proved" : null)),
+  el("td", {}, el("a", { href: theoremHref(e.from) }, el("code", {}, short(e.from)))));
+function table(heads, items, row, step = 40) {
+  const { box, foot } = paged(items, row, { step, into: el("tbody") });
+  return [el("div", { class: "table-wrap" }, el("table", { class: "list" }, el("thead", {}, el("tr", {}, heads.map((h) => el("th", { class: "tag" }, h)))), box)), foot];
+}
+const edgeTable = (edges) => table(["Statement", "Status", "Lean theorem"], edges, edgeRow);
+const derivedTable = (ds) => table(["Comparison", "Status", "Instance of"], ds, derivedRow);
+
 function numberCard(h) {
-  const proved = M.edgesOfHead(h.decl).filter((e) => e.status === "proved").length;
-  const open = M.tasksOfHead(h.decl).length;
+  const { proved, open } = M.headInfo(h.decl);
   return el("a", { class: "ncard", href: headHref(h.decl) },
     el("div", { class: "top" }, tag(h.kind === "fn" ? "Function" : "Number"), el("code", { class: "tag" }, short(h.decl))),
     el("div", { class: "name" }, nm(h.title)),
     el("p", { class: "blurb" }, doc(firstSentence(h.doc) || "No description yet.")),
-    el("div", { class: "counts" }, proved ? status("proved", count(proved, "theorem")) : null, open ? status("open", `${open} open`) : status("proved", "Nothing open")));
+    el("div", { class: "counts" }, proved ? status("proved", count(proved, "theorem")) : null, open ? status("open", `${fmt(open)} open`) : status("proved", "Nothing open")));
 }
 
-// A chain of names with one link per step: a < b < c.
+// A chain of names with one link per step: a < b < c. A long one keeps its two ends.
 function chainLine(first, steps) {
   const name = (id) => el("span", { class: "n" }, nm(T(id)));
   const out = [name(first)];
-  for (const s of steps) {
+  const cut = steps.length > 9 ? [3, steps.length - 3] : null;
+  steps.forEach((s, i) => {
+    if (cut && i >= cut[0] && i < cut[1]) {
+      if (i === cut[0]) out.push(" ", el("span", { class: "skip" }, `… ${fmt(cut[1] - cut[0])} more steps …`), " ", name(steps[cut[1] - 1].to));
+      return;
+    }
     out.push(" ", s.decl
       ? el("a", { class: "rel" + (s.proved ? "" : " claimed"), href: theoremHref(s.decl), title: short(s.decl) + (s.derived ? " (an instance of it)" : "") }, s.sym)
       : el("span", { class: "rel", title: "arithmetic on numerals" }, s.sym));
     out.push(" ", name(s.to));
-  }
+  });
   return el("div", { class: "chain" }, out);
 }
 
@@ -369,55 +309,82 @@ function verdict(A, B) {
 }
 
 function comparator() {
-  const list = [...M.sorted].reverse();
-  const options = () => list.map((C, i) => el("option", { value: i }, M.name(C) + (C.length > 1 ? `  (= ${C[1].title})` : "")));
-  const a = el("select", { "aria-label": "First number" }, options());
-  const b = el("select", { "aria-label": "Second number" }, options());
   const out = el("div", { "aria-live": "polite" });
-  const show = () => out.replaceChildren(verdict(list[a.value], list[b.value]));
-  const set = (A, B) => { a.value = list.indexOf(A); b.value = list.indexOf(B); show(); };
-  a.addEventListener("change", show);
-  b.addEventListener("change", show);
+  const show = () => { if (a.get() && b.get()) out.replaceChildren(verdict(a.get(), b.get())); };
+  const a = picker("First number", show), b = picker("Second number", show);
+  const set = (A, B) => { a.set(A); b.set(B); show(); };
 
-  const byName = (t) => list.find((C) => C.some((n) => n.title === t));
-  let longest = null;
-  for (const A of list) for (const B of list) {
-    const info = M.pairInfo(A, B);
-    if (info.state !== "proved" || info.lo !== A) continue;
-    const k = M.stepsOf(info).length;
-    if (!longest || k > longest.k) longest = { A, B, k };
-  }
+  // In a small register the longest proof is looked for; in a large one, the two ends of the scale.
+  const longest = () => {
+    const { classes, chain } = M;
+    if (isBig()) return chain.length > 1 ? { A: chain[0], B: chain[chain.length - 1] } : null;
+    let best = null;
+    for (const A of classes) for (const B of classes) {
+      const info = M.pairInfo(A, B);
+      if (info.state !== "proved" || info.lo !== A) continue;
+      const k = M.stepsOf(info).length;
+      if (!best || k > best.k) best = { A, B, k };
+    }
+    return best;
+  };
   const quick = (label, fn) => { const btn = el("button", { type: "button" }, label); btn.addEventListener("click", fn); return btn; };
-  const openOnes = M.tasks;
-  let turn = 0;
+  let openOnes = null, turn = 0, long = null;
+  const nextOpen = () => {
+    openOnes = openOnes || [...M.claimedTasks.slice(0, 12), ...M.topOpen(24)];
+    const t = openOnes[turn++ % openOnes.length];
+    set(t.A, t.B);
+  };
 
-  const g1 = byName("Googol"), g2 = byName("Graham's number");
+  const g1 = M.classOf.get("Googology.googol"), g2 = M.classOf.get("Googology.graham");
   if (g1 && g2 && g1 !== g2) set(g1, g2);
-  else if (longest) set(longest.A, longest.B);
-  else { b.value = Math.min(1, list.length - 1); show(); }
+  else if (M.chain.length > 1) set(M.chain[0], M.chain[M.chain.length - 1]);
+  else if (M.classes.length > 1) set(M.classes[0], M.classes[1]);
 
   return el("section", { class: "sheet ink cmp" },
-    el("div", { class: "head" }, tag("Comparator"), tag(`${M.pairCount} pairs`)),
-    el("div", { class: "picks" }, a, el("span", { class: "vs" }, "against"), b),
+    el("div", { class: "head" }, tag("Comparator"), tag(`${fmt(M.pairCount)} pairs`)),
+    el("div", { class: "picks" }, a.node, el("span", { class: "vs" }, "against"), b.node),
     el("div", { class: "quick" },
-      openOnes.length ? quick("Show one nobody has proved", () => { const t = openOnes[turn++ % openOnes.length]; set(t.A, t.B); }) : null,
-      longest ? quick("Show the longest proof", () => set(longest.A, longest.B)) : null,
-      quick("Swap", () => set(list[b.value], list[a.value]))),
+      M.counts.open + M.counts.claimed > 0 ? quick("Show one nobody has proved", nextOpen) : null,
+      M.chain.length > 1 ? quick(isBig() ? "Show a long proof" : "Show the longest proof", () => { long = long || longest(); if (long) set(long.A, long.B); }) : null,
+      quick("Swap", () => set(b.get(), a.get()))),
     out);
 }
 
 // ---------- the ladder ----------
 
-function ladderView() {
-  const { chain, floating } = M;
-  const m = chain.length;
-  const rungRow = (c) => 2 * (m - 1 - c) + 2;
+// The rungs a short ladder shows when the chain is long: both ends, and from each of ten
+// stretches the number with the most theorems.
+function landmarks() {
+  const { chain } = M, m = chain.length;
+  if (m <= 16) return chain.map((_, i) => i);
+  const picks = new Set([0, m - 1]);
+  for (let s = 0; s < 10; s++) {
+    const a = 1 + Math.floor((s * (m - 2)) / 10), b = 1 + Math.floor(((s + 1) * (m - 2)) / 10);
+    let best = -1;
+    for (let i = a; i < b; i++) if (best < 0 || worth(chain[i]) > worth(chain[best])) best = i;
+    if (best >= 0) picks.add(best);
+  }
+  return [...picks].sort((x, y) => x - y);
+}
+// A named number counts for more than a value of a function, and more the more is proved about it.
+const worth = (C) => (C[0].head && C[0].natArg == null ? 1000 : 0) + (C[0].head ? M.edgesOfHead(C[0].head).length : 0);
+
+// `shown` lists the rungs to draw, as positions on the chain; `floating` the numbers off the chain.
+function ladderView(shown, floating) {
+  const { chain } = M;
+  const m = shown.length;
+  const rungRow = (p) => 2 * (m - 1 - p) + 2;
   const lastRow = 2 * m + 1;
-  const rows = ({ lo, hi }) => ({ start: hi == null ? 1 : rungRow(hi) + 1, end: lo == null ? lastRow + 1 : rungRow(lo) });
+  // A range on the chain becomes a range of drawn rungs: the nearest drawn rung on either side.
+  const place = ({ lo, hi }) => {
+    let a = null, b = null;
+    shown.forEach((c, p) => { if (lo != null && c <= lo) a = p; if (b == null && hi != null && c >= hi) b = p; });
+    return { start: b == null ? 1 : rungRow(b) + 1, end: a == null ? lastRow + 1 : rungRow(a) };
+  };
 
   // Numbers off the chain share a column when their ranges do not overlap.
   const floats = floating
-    .map((F) => { const p = M.span(F, false), q = M.span(F, true); return { F, p, q, sp: rows(p), sq: rows(q) }; })
+    .map((F) => { const p = M.span(F, false), q = M.span(F, true); return { F, p, q, sp: place(p), sq: place(q) }; })
     .sort((x, y) => x.sp.start - y.sp.start || y.sp.end - x.sp.end);
   const lanes = [];
   for (const f of floats) {
@@ -430,16 +397,22 @@ function ladderView() {
   const ladder = el("div", { class: "ladder", style: `grid-template-columns: minmax(320px, 1fr) repeat(${lanes.length}, minmax(190px, 230px));` });
   ladder.append(el("div", { class: "spine", style: `grid-row: 1 / span ${lastRow}` }));
   ladder.append(el("div", { class: "zone", style: "grid-row:1" }, tag("bigger")));
-  chain.forEach((C, c) => {
-    ladder.append(el("div", { class: "rung", style: `grid-row:${rungRow(c)}` },
+  shown.forEach((c, p) => {
+    const C = chain[c];
+    ladder.append(el("div", { class: "rung", style: `grid-row:${rungRow(p)}` },
       el("div", { class: "name" }, nodeLink(C[0])),
       C.length > 1 ? el("div", { class: "alias" }, C.slice(1).map((n) => [el("span", { class: "eq" }, "="), nodeLink(n)])) : null));
-    if (c > 0) {
-      const info = M.pairInfo(chain[c - 1], C), steps = M.stepsOf(info), names = theoremsIn(steps);
-      ladder.append(el("div", { class: "step", style: `grid-row:${rungRow(c) + 1}` },
-        el("a", { href: M.pairHref(chain[c - 1], C), title: `${M.name(chain[c - 1])} ${info.sym} ${M.name(C)}` },
-          el("b", {}, info.sym), names.length === 1 && steps.length === 1 ? short(names[0]) : count(steps.length, "step"))));
+    if (p === 0) return;
+    const d = shown[p - 1];
+    if (c - d > 1) {
+      ladder.append(el("div", { class: "step gap", style: `grid-row:${rungRow(p) + 1}` },
+        el("a", { href: `#/ladder/${chain.length - 1 - c}` }, el("b", {}, "⋮"), `${count(c - d - 1, "number")} in between, every step a theorem`)));
+      return;
     }
+    const info = M.pairInfo(chain[d], C), steps = M.stepsOf(info), names = theoremsIn(steps);
+    ladder.append(el("div", { class: "step", style: `grid-row:${rungRow(p) + 1}` },
+      el("a", { href: M.pairHref(chain[d], C), title: `${M.name(chain[d])} ${info.sym} ${M.name(C)}` },
+        el("b", {}, info.sym), names.length === 1 && steps.length === 1 ? short(names[0]) : count(steps.length, "step"))));
   });
   ladder.append(el("div", { class: "zone", style: `grid-row:${lastRow}` }, tag("smaller")));
 
@@ -461,97 +434,217 @@ function ladderView() {
     el("div", { class: "ladder-wrap" }, ladder),
     el("div", { class: "legend" },
       el("span", {}, el("i"), "Proved: every step on the scale is a theorem"),
-      floating.length ? el("span", {}, el("i", { style: "width:0;height:18px;border-top:0;border-left:1.5px solid var(--ink-2)" }), "Where a number can still be, by proof") : null,
+      floats.length ? el("span", {}, el("i", { style: "width:0;height:18px;border-top:0;border-left:1.5px solid var(--ink-2)" }), "Where a number can still be, by proof") : null,
       floats.some((f) => f.q.lo !== f.p.lo || f.q.hi !== f.p.hi) ? el("span", {}, el("i", { class: "c" }), "Where it is if the claims hold") : null),
   ];
 }
 
+// The ladder as a page section: all of it while it is short, its landmarks once it is long.
+function ladderSection() {
+  const { chain, floating } = M;
+  const shown = landmarks();
+  const whole = shown.length === chain.length && floating.length <= 6;
+  const floats = whole ? floating : [...floating].sort((x, y) => worth(y) - worth(x)).slice(0, 3);
+  const nodes = ladderView(shown, floats);
+  if (!whole) nodes.push(el("p", { class: "fine", style: "margin-top:14px" },
+    `The scale has ${count(chain.length, "number")}, and ${fmt(shown.length)} of them are drawn here. `,
+    floating.length ? `${count(floating.length, "more number")} ${floating.length === 1 ? "is" : "are"} not pinned to one place on it yet; ${fmt(floats.length)} of them ${floats.length === 1 ? "is" : "are"} drawn. ` : null,
+    el("a", { href: "#/ladder" }, "The whole ladder →")));
+  return nodes;
+}
+
+function ladderPage(from) {
+  const { chain, floating } = M, m = chain.length;
+  const start = Math.max(0, Math.min(Math.max(0, m - 1), Number(from) || 0));   // counted from the top
+  const holder = el("div");
+  let len = Math.min(40, m - start);
+  const draw = () => {
+    const top = m - 1 - start, shown = [];
+    for (let c = top - len + 1; c <= top; c++) shown.push(c);
+    const left = top - len + 1;
+    const more = el("button", { type: "button", class: "btn ghost small" }, `Show ${fmt(Math.min(40, left))} more below`);
+    more.addEventListener("click", () => { len = Math.min(m - start, len + 40); draw(); });
+    holder.replaceChildren(ladderView(shown, [])[0],
+      el("div", { class: "pager" }, left > 0 ? more : null, el("span", { class: "fine" }, `Rungs ${fmt(start + 1)} to ${fmt(start + len)} of ${fmt(m)}, counted from the top`)));
+  };
+  if (m) draw();
+
+  const out = el("div");
+  const show = (text) => {
+    const ts = terms(text);
+    const list = ts.length ? floating.filter((F) => { const hay = M.fold(F.map((n) => n.title).join(" ")); return ts.every((t) => hay.includes(t)); }) : floating;
+    const none = (what) => el("span", { class: "muted" }, what);
+    out.replaceChildren(...(list.length ? table(["Number", "Proved bigger than", "Proved smaller than"], [...list].reverse(), (F) => {
+      const p = M.span(F, false);
+      return el("tr", {}, el("td", { class: "stmt" }, classNames(F)),
+        el("td", {}, p.lo != null ? nodeLink(chain[p.lo][0]) : none("nothing on the scale")),
+        el("td", {}, p.hi != null ? nodeLink(chain[p.hi][0]) : none("nothing on the scale")));
+    }) : [el("p", { class: "empty" }, "No number by that name is off the scale.")]));
+  };
+  show("");
+
+  return {
+    title: "The ladder · Googology", nav: "map",
+    nodes: [
+      pageHead([el("a", { href: "#/map" }, "Map"), "Ladder"], "The ladder", `The longest chain of numbers in which every step is a theorem: ${count(m, "number")}, the biggest at the top.`,
+        start > 0 ? [el("a", { href: "#/ladder" }, "Start from the top")] : null),
+      holder,
+      floating.length ? [
+        sec("", `Not on the scale (${fmt(floating.length)})`, "These numbers are not pinned to one place yet. Each line gives the closest rungs that are proved to lie below and above it."),
+        floating.length > 12 ? el("div", { class: "controls" }, filterField("Filter by name…", show)) : null,
+        sheet(null, out)] : null],
+  };
+}
+
 // ---------- the map ----------
 
-function matrixView() {
-  const list = [...M.sorted].reverse();
-  const word = { "<": "is smaller than", ">": "is bigger than", "≤": "is at most", "≥": "is at least", "=": "equals", "?": "has not been compared with" };
-  const big = el("div", { class: "big" }, "Point at a cell.");
-  const line = el("div", {}, el("p", { class: "fine" }, "Each cell is one pair of numbers. A click opens its proof, or the task of proving it."));
-  const cols = list.map((C) => el("th", { class: "col", scope: "col" }, el("span", {}, nm(M.name(C)))));
+const WORD = { "<": "is smaller than", ">": "is bigger than", "≤": "is at most", "≥": "is at least", "=": "equals", "?": "has not been compared with" };
+
+// The cells for some rows and columns of the map. `read` is told which cell is pointed at.
+function matrixTable(rows, cols, read) {
+  const colHeads = cols.map((C) => el("th", { class: "col", scope: "col" }, el("span", {}, nm(M.name(C)))));
   const rowHeads = [];
-  const body = list.map((R, r) => {
+  const body = rows.map((R, r) => {
     const th = el("th", { class: "row", scope: "row" }, nodeLink(R[0]));
     rowHeads.push(th);
-    return el("tr", {}, th, list.map((C, c) => {
+    return el("tr", {}, th, cols.map((C, c) => {
       if (R === C) return el("td", { class: "self" });
       const info = M.pairInfo(R, C);
       return el("td", { class: info.state, "data-r": r, "data-c": c },
-        el("a", { href: M.pairHref(R, C), "aria-label": `${M.name(R)} ${word[info.sym]} ${M.name(C)}: ${info.state}` }, info.sym));
+        el("a", { href: M.pairHref(R, C), "aria-label": `${M.name(R)} ${WORD[info.sym]} ${M.name(C)}: ${info.state}` }, info.sym));
     }));
   });
-  const table = el("table", { class: "matrix" }, el("thead", {}, el("tr", {}, el("th"), cols)), el("tbody", {}, body));
+  const tbl = el("table", { class: "matrix" }, el("thead", {}, el("tr", {}, el("th"), colHeads)), el("tbody", {}, body));
   let hot = [];
   const point = (ev) => {
     const td = ev.target.closest && ev.target.closest("td[data-r]");
     if (!td) return;
-    const R = list[td.dataset.r], C = list[td.dataset.c], info = M.pairInfo(R, C);
     hot.forEach((x) => x.classList.remove("hot"));
-    hot = [rowHeads[td.dataset.r], cols[td.dataset.c]];
+    hot = [rowHeads[td.dataset.r], colHeads[td.dataset.c]];
     hot.forEach((x) => x.classList.add("hot"));
+    read(rows[td.dataset.r], cols[td.dataset.c]);
+  };
+  tbl.addEventListener("mouseover", point);
+  tbl.addEventListener("focusin", point);
+  return tbl;
+}
+
+function readout() {
+  const big = el("div", { class: "big" }, "Point at a cell.");
+  const line = el("div", {}, el("p", { class: "fine" }, "Each cell is one pair of numbers. A click opens its proof, or the task of proving it."));
+  const show = (R, C) => {
+    const info = M.pairInfo(R, C);
     big.replaceChildren(...nm(M.name(R)), sym(info.sym), ...nm(M.name(C)));
     const n = info.lo ? theoremsIn(M.stepsOf(info)).length : 0;
     line.replaceChildren(
       status(info.state, info.state === "proved" ? (n ? `Proved, from ${count(n, "theorem")}` : "Proved by arithmetic") : info.state === "claimed" ? "Claimed, not proved" : "Open: not compared"),
       el("p", { class: "fine", style: "margin-top:8px" }, info.state === "proved" ? "Click to read the proof path." : "Click to see the statement to prove."));
   };
-  table.addEventListener("mouseover", point);
-  table.addEventListener("focusin", point);
+  return { node: el("aside", { class: "sheet readout" }, tag("Reading"), big, line), show };
+}
+const pairLegend = () => el("div", { class: "legend" },
+  status("proved", `${fmt(M.counts.proved)} proved`), status("claimed", `${fmt(M.counts.claimed)} claimed, not proved`), status("open", `${fmt(M.counts.open)} open`));
 
-  const c = { proved: 0, claimed: 0, open: 0 };
-  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) c[M.pairInfo(list[i], list[j]).state]++;
-  return el("div", { class: "matrix-note" },
-    el("div", {}, el("div", { class: "matrix-wrap" }, table),
-      el("div", { class: "legend" }, status("proved", `${c.proved} proved`), status("claimed", `${c.claimed} claimed, not proved`), status("open", `${c.open} open`))),
-    el("aside", { class: "sheet readout" }, tag("Reading"), big, line));
+function matrixView() {
+  const read = readout();
+  if (isBig()) return el("div", { class: "matrix-note" }, el("div", {}, bigMap(read), pairLegend()), read.node);
+  const list = [...M.classes].reverse();
+  return el("div", { class: "matrix-note" }, el("div", {}, el("div", { class: "matrix-wrap" }, matrixTable(list, list, read.show)), pairLegend()), read.node);
+}
+
+// A map too large to draw cell by cell: a picture of the whole of it, where each dot stands for
+// many pairs, and a window of single cells that can be moved over it.
+function bigMap(read) {
+  const K = M.classes.length, size = Math.min(K, innerWidth < 720 ? 7 : 12);
+  const at = (d) => M.classes[K - 1 - d];   // position 0 is the biggest number
+  const { B, share } = M.blocks(220);
+  const canvas = el("canvas", { width: B, height: B, role: "img", "aria-label": `The whole map of ${fmt(K)} numbers. A dot with more ink has more of its pairs proved.` });
+  const img = canvas.getContext("2d").createImageData(B, B);
+  for (let i = 0; i < B * B; i++) {
+    const s = share[i];
+    img.data[4 * i] = 20; img.data[4 * i + 1] = 22; img.data[4 * i + 2] = 27;
+    img.data[4 * i + 3] = s > 0 ? Math.round(36 + 219 * s) : 0;
+  }
+  canvas.getContext("2d").putImageData(img, 0, 0);
+  const frame = el("i", { class: "frame" });
+  const where = el("p", { class: "fine" });
+  const holder = el("div", { class: "matrix-wrap" });
+  let r0 = 0, c0 = 0;
+  const go = (r, c) => {
+    const clamp = (x) => Math.max(0, Math.min(K - size, Math.round(x)));
+    r0 = clamp(r); c0 = clamp(c);
+    const rows = [], cols = [];
+    for (let i = 0; i < size; i++) { rows.push(at(r0 + i)); cols.push(at(c0 + i)); }
+    holder.replaceChildren(matrixTable(rows, cols, read.show));
+    frame.style.cssText = `left:${(c0 / K) * 100}%; top:${(r0 / K) * 100}%; width:${(size / K) * 100}%; height:${(size / K) * 100}%`;
+    where.textContent = `Rows ${fmt(r0 + 1)} to ${fmt(r0 + size)} and columns ${fmt(c0 + 1)} to ${fmt(c0 + size)} of ${fmt(K)}, counted from the biggest number.`;
+  };
+  const whole = el("div", { class: "overview" }, canvas, frame);
+  whole.addEventListener("click", (ev) => {
+    const box = whole.getBoundingClientRect();
+    go(((ev.clientY - box.top) / box.height) * K - size / 2, ((ev.clientX - box.left) / box.width) * K - size / 2);
+  });
+  const centre = picker("Centre the window on a number", (C) => go(K - 1 - C.ix - size / 2, K - 1 - C.ix - size / 2), "Centre on a number…");
+  const arrow = (label, text, dr, dc) => { const b = el("button", { type: "button", class: "btn ghost small", "aria-label": label }, text); b.addEventListener("click", () => go(r0 + dr * (size - 1), c0 + dc * (size - 1))); return b; };
+  const first = M.topOpen(1)[0];
+  if (first) go(K - 1 - Math.max(first.A.ix, first.B.ix) - size / 2, K - 1 - Math.min(first.A.ix, first.B.ix) - size / 2);
+  else go(0, 0);
+  const per = Math.ceil(K / B);
+  return [
+    el("div", { class: "mapbig" }, whole,
+      el("div", {},
+        el("p", {}, `The whole map: ${fmt(K)} numbers down and across, the biggest at the top left. `, per > 1 ? `Each dot stands for about ${fmt(per * per)} pairs` : "Each dot is one pair", ", and the more ink it has, the more of them are proved. The frame marks the cells drawn below. Click anywhere to move it."),
+        centre.node,
+        el("div", { class: "arrows" }, arrow("Move the window up", "↑", -1, 0), arrow("Move the window down", "↓", 1, 0), arrow("Move the window left", "←", 0, -1), arrow("Move the window right", "→", 0, 1)),
+        where)),
+    holder,
+  ];
 }
 
 // ---------- pages ----------
 
 function homePage() {
-  const { g, tasks } = M;
+  const { g, counts } = M;
   const proved = g.edges.filter((e) => e.status === "proved");
   const claimed = g.edges.filter((e) => e.status !== "proved");
-  const claimedTasks = tasks.filter((t) => t.kind === "claimed");
-  const openTasks = tasks.filter((t) => t.kind === "open");
-  const pairs = M.pairCount, settled = pairs - tasks.length;
+  const claimedTasks = M.claimedTasks, openTasks = M.topOpen(6);
+  const pairs = counts.pairs, settled = counts.proved, todo = counts.claimed + counts.open;
+  const big = isBig();
 
   const hero = el("section", { class: "hero" },
     el("div", {},
       el("div", { class: "eyebrow" }, tag(`A register of large numbers · Lean ${g.lean || "4"}`)),
-      el("h1", {}, "Large numbers, compared by proof.", el("em", {}, tasks.length ? "Prove the next one." : "Add the next one.")),
+      el("h1", {}, "Large numbers, compared by proof.", el("em", {}, todo ? "Prove the next one." : "Add the next one.")),
       el("p", { class: "lede" }, "Every number here is a definition in Lean 4, and every “bigger than” is a theorem that Lean has checked. Where nobody has a proof yet, the page says so, and ", el("b", {}, "the proof is yours to write.")),
       cmdLine(`Read ${JOIN} and follow it.`, "Copy for your agent"),
       el("p", { class: "fine" }, "Paste that line into Claude Code, Codex, Cursor or any agent that can run a shell. It picks an open comparison, proves it and prepares the pull request. By hand, the same steps are on the ", el("a", { href: "#/contribute" }, "Contribute"), " page."),
-      el("div", { class: "actions" }, el("a", { class: "btn signal", href: "#/open" }, `See the ${count(tasks.length, "comparison")} to prove`), el("a", { class: "btn ghost", href: "#/numbers" }, "Browse the numbers"))),
+      el("div", { class: "actions" }, el("a", { class: "btn signal", href: "#/open" }, `See the ${count(todo, "comparison")} to prove`), el("a", { class: "btn ghost", href: "#/numbers" }, "Browse the numbers"))),
     comparator());
 
-  const cell = (label, value, note) => el("div", {}, tag(label), el("div", { class: "v" }, value), el("div", { class: "d" }, note));
+  const cell = (label, value, note) => el("div", {}, tag(label), el("div", { class: "v" }, fmt(value)), el("div", { class: "d" }, note));
   const block = el("section", { class: "block", "aria-label": "The register in figures" },
     cell("Numbers", g.heads.length, "numbers and functions, each a definition in Lean"),
     cell("Theorems", proved.length, "comparisons proved, with no sorry and only the standard axioms"),
     cell("Claims", claimed.length, "stated in the literature, waiting for a proof"),
-    cell("Open", openTasks.length, "pairs nobody has compared"),
+    cell("Open", counts.open, "pairs nobody has compared"),
     el("div", {}, tag("Pairs settled by proof"),
-      el("div", { class: "v" }, settled, el("small", {}, ` of ${pairs}`)),
-      el("div", { class: "meter", role: "img", "aria-label": `${settled} pairs proved, ${claimedTasks.length} only claimed, ${openTasks.length} open, of ${pairs}` },
+      el("div", { class: "v" }, fmt(settled), el("small", {}, ` of ${fmt(pairs)}`)),
+      el("div", { class: "meter", role: "img", "aria-label": `${fmt(settled)} pairs proved, ${fmt(counts.claimed)} only claimed, ${fmt(counts.open)} open, of ${fmt(pairs)}` },
         settled ? el("i", { class: "p", style: `flex:${settled}` }) : null,
-        claimedTasks.length ? el("i", { class: "c", style: `flex:${claimedTasks.length}` }) : null,
-        openTasks.length ? el("i", { class: "o", style: `flex:${openTasks.length}` }) : null),
-      el("div", { class: "key" }, status("proved", `${settled} proved`), status("claimed", `${claimedTasks.length} claimed`), status("open", `${openTasks.length} open`))));
+        counts.claimed ? el("i", { class: "c", style: `flex:${counts.claimed}` }) : null,
+        counts.open ? el("i", { class: "o", style: `flex:${counts.open}` }) : null),
+      el("div", { class: "key" }, status("proved", `${fmt(settled)} proved`), status("claimed", `${fmt(counts.claimed)} claimed`), status("open", `${fmt(counts.open)} open`))));
 
   const start = el("div", { class: "cols" },
     el("section", { class: "sheet" }, tag("Claims waiting for a proof"),
       claimedTasks.length ? taskList(claimedTasks.slice(0, 6)) : el("p", { class: "empty" }, "Every recorded claim has a proof."),
-      el("p", { class: "fine", style: "margin-top:12px" }, "The literature says which one is bigger, and the claim is kept with its source. What is missing is the Lean proof.")),
+      el("p", { class: "fine", style: "margin-top:12px" }, "The literature says which one is bigger, and the claim is kept with its source. What is missing is the Lean proof."),
+      claimedTasks.length > 6 ? el("a", { class: "more", href: "#/open" }, `All ${fmt(claimedTasks.length)} claims →`) : null),
     el("section", { class: "sheet open" }, tag("Pairs nobody has compared"),
-      openTasks.length ? taskList(openTasks.slice(0, 6)) : el("p", { class: "empty" }, "Every pair is settled."),
-      openTasks.length > 6 ? el("a", { class: "more", href: "#/open" }, `All ${openTasks.length} open pairs →`) : null));
+      openTasks.length ? taskList(openTasks) : el("p", { class: "empty" }, "Every pair is settled."),
+      counts.open > 6 ? el("a", { class: "more", href: "#/open" }, `All ${fmt(counts.open)} open pairs →`) : null));
+
+  const featured = g.heads.length > 12 ? [...g.heads].sort((x, y) => M.edgesOfHead(y.decl).length - M.edgesOfHead(x.decl).length).slice(0, 12) : g.heads;
 
   const how = el("div", { class: "cols three" },
     sheet("How it goes", el("ol", { class: "steps" },
@@ -572,13 +665,18 @@ function homePage() {
     title: "Googology: large numbers, compared by proof",
     nodes: [hero, block,
       sec("01", "The ladder", "Bigger numbers are higher. The scale on the left is the longest chain in which every step is a theorem; each step names the theorem. A number to the right is not pinned to one place yet: its line covers the part of the scale where it can still be."),
-      ladderView(),
-      sec("02", "The map of what is known", "Every pair of numbers, read from the row to the column. A solid cell is a theorem. The dotted ones are open: that is where the work is."),
+      ladderSection(),
+      sec("02", "The map of what is known", big
+        ? "Every pair of numbers, read from the row to the column. The picture shows where the proofs are; the cells show a part of it one pair at a time. A solid cell is a theorem. The dotted ones are open: that is where the work is."
+        : "Every pair of numbers, read from the row to the column. A solid cell is a theorem. The dotted ones are open: that is where the work is."),
       matrixView(),
-      sec("03", "Where to start", "Each line is one theorem that nobody has proved here yet."),
+      sec("03", "Where to start", counts.open > 6 ? "Each line is one theorem that nobody has proved here yet. The open pairs listed first are the ones whose proof would settle the most other pairs." : "Each line is one theorem that nobody has proved here yet."),
       start,
-      sec("04", "The numbers", "Each one is a definition in Lean with a page of its own: what it is, where it comes from, and everything proved about it."),
-      el("div", { class: "grid" }, g.heads.map(numberCard)),
+      sec("04", "The numbers", featured.length < g.heads.length
+        ? `Each one is a definition in Lean with a page of its own: what it is, where it comes from, and everything proved about it. These are the ${fmt(featured.length)} with the most theorems.`
+        : "Each one is a definition in Lean with a page of its own: what it is, where it comes from, and everything proved about it."),
+      el("div", { class: "grid" }, featured.map(numberCard)),
+      featured.length < g.heads.length ? el("a", { class: "more", href: "#/numbers" }, `All ${fmt(g.heads.length)} numbers →`) : null,
       sec("05", "Take part", "Everything on this site comes from one Lean library. You change the site by changing the library."),
       how],
   };
@@ -590,11 +688,31 @@ const pageHead = (crumbs, h1, lede, meta) => el("header", { class: "page-head" }
 
 function numbersPage() {
   const hs = M.g.heads;
+  const hay = new Map();
+  const text = (h) => { if (!hay.has(h)) hay.set(h, M.fold(`${h.title} ${h.decl} ${plain(h.doc)}`)); return hay.get(h); };
+  const state = { q: "", kind: null, sort: null };
+  const out = el("div");
+  const draw = () => {
+    const ts = terms(state.q);
+    let list = hs.filter((h) => (!state.kind || h.kind === state.kind) && ts.every((t) => text(h).includes(t)));
+    if (state.sort === "theorems") list = [...list].sort((x, y) => M.edgesOfHead(y.decl).length - M.edgesOfHead(x.decl).length);
+    else if (state.sort === "open") list = [...list].sort((x, y) => M.headInfo(y.decl).open - M.headInfo(x.decl).open);
+    else if (state.sort === "name") list = [...list].sort((x, y) => x.title.localeCompare(y.title, "en", { numeric: true }));
+    if (!list.length) return out.replaceChildren(el("p", { class: "empty" }, "No number by that name. If it belongs here, you can add it."));
+    const { box, foot } = paged(list, numberCard, { step: 48, into: el("div", { class: "grid" }) });
+    out.replaceChildren(box, foot);
+  };
+  draw();
+  const set = (key) => (o) => { state[key] = o.value; draw(); };
   return {
     title: "Numbers · Googology", nav: "numbers",
     nodes: [
       pageHead(null, "Numbers", [`${count(hs.length, "definition")} in Lean so far: single numbers, and functions that give a number for each n. To add one, see `, el("a", { href: "#/contribute" }, "Contribute"), "."]),
-      el("div", { class: "grid" }, hs.map(numberCard))],
+      hs.length > 12 ? el("div", { class: "controls" },
+        filterField("Filter by name or description…", (v) => { state.q = v; draw(); }),
+        choice("Kind", [{ label: "All", value: null }, { label: "Numbers", value: "num" }, { label: "Functions", value: "fn" }], set("kind")),
+        choice("Order", [{ label: "As in the library", value: null }, { label: "Most theorems", value: "theorems" }, { label: "Most open", value: "open" }, { label: "A to Z", value: "name" }], set("sort"))) : null,
+      out],
   };
 }
 
@@ -605,27 +723,36 @@ function mapPage() {
       pageHead(null, "The map of what is known", `${count(M.pairCount, "pair")} of numbers, read from the row to the column. Numbers proved equal share one row.`),
       matrixView(),
       sec("", "The ladder", "The same knowledge as a scale. Bigger numbers are higher, and each step names its theorem."),
-      ladderView()],
+      ladderSection()],
   };
 }
 
+// One number against the others: all of them in a small register, its closest neighbours in a large one.
 function versusList(C) {
-  const list = [...M.sorted].reverse();
-  return el("ul", { class: "versus" }, list.map((D) => {
-    if (D === C) return el("li", { class: "me" }, el("div", {}, sym("•"), el("span", { class: "nm" }, nm(C.map((n) => n.title).join(" = "))), tag("this number")));
+  const me = el("li", { class: "me" }, el("div", {}, sym("•"), el("span", { class: "nm" }, nm(C.map((n) => n.title).join(" = "))), tag("this number")));
+  const line = (D) => {
     const info = M.pairInfo(C, D);
     return el("li", { class: info.state }, el("a", { href: M.pairHref(C, D) },
       sym(info.sym), el("span", { class: "nm" }, nm(M.name(D))),
       status(info.state, info.state === "proved" ? "Proved" : info.state === "claimed" ? "Claimed" : "Open")));
-  }));
+  };
+  if (!isBig()) return el("ul", { class: "versus" }, [...M.classes].reverse().map((D) => (D === C ? me : line(D))));
+  const above = M.nearestAbove(C), below = M.nearestBelow(C), k = M.known(C);
+  const more = (n, what) => (n > 0 ? el("li", { class: "skip" }, el("div", {}, sym("⋮"), el("span", { class: "nm" }, `${count(n, "more number")} proved ${what}`))) : null);
+  const go = picker("Compare with another number", (D) => { if (D !== C) location.hash = M.pairHref(C, D); }, "Compare with any number…");
+  return [
+    el("ul", { class: "versus" }, more(k.above - Math.min(8, above.length), "bigger"), above.slice(0, 8).reverse().map(line), me, below.slice(0, 8).map(line), more(k.below - Math.min(8, below.length), "smaller")),
+    el("div", { class: "meta-row" }, status("proved", `Smaller than ${fmt(k.above)}`), status("proved", `Bigger than ${fmt(k.below)}`), k.unsettled ? status("open", `${fmt(k.unsettled)} not settled`) : null),
+    go.node,
+  ];
 }
 
 function numberPage(key) {
-  const h = M.g.heads.find((x) => short(x.decl) === key);
+  const h = M.headShort.get(key);
   if (!h) return notFound(`There is no number called “${key}” in the register.`);
   const edges = M.edgesOfHead(h.decl);
-  const proved = edges.filter((e) => e.status === "proved");
-  const tasks = M.tasksOfHead(h.decl);
+  const { proved, open } = M.headInfo(h.decl);
+  const tasks = open ? M.tasksOfHead(h.decl, 4) : [];
   const isFn = h.kind === "fn";
   const C = M.classOf.get(h.decl);
 
@@ -634,29 +761,29 @@ function numberPage(key) {
   main.push(sheet("Definition", codeBlock(withoutDoc(h.code), { caption: `${h.file}:${h.line}`, href: fileUrl(h) })));
 
   if (!isFn && C) {
-    main.push(sheet(`${h.title} against every other number`, versusList(C),
-      el("p", { class: "fine", style: "margin-top:12px" }, "Read each line from this number: “<” means it is the smaller one. Every line opens the proof, or the task of proving it.")));
+    main.push(sheet(isBig() ? `${h.title} and its closest neighbours` : `${h.title} against every other number`, versusList(C),
+      el("p", { class: "fine", style: "margin-top:12px" }, isBig()
+        ? "The lines are the closest numbers proved bigger and smaller. Read each from this number: “<” means it is the smaller one."
+        : "Read each line from this number: “<” means it is the smaller one. Every line opens the proof, or the task of proving it.")));
   } else if (isFn) {
-    const values = M.g.nodes.filter((n) => n.head === h.decl && n.natArg != null).sort((x, y) => x.natArg - y.natArg);
-    main.push(sheet("Values that appear in the graph", values.length ? el("div", { class: "table-wrap" }, el("table", { class: "list" },
-      el("thead", {}, el("tr", {}, el("th", { class: "tag" }, "Value"), el("th", { class: "tag" }, "Proved bigger than"), el("th", { class: "tag" }, "Proved smaller than"))),
-      el("tbody", {}, values.map((n) => {
-        const D = M.classOf.get(n.id);
-        const same = D.filter((x) => x.id !== n.id);
-        return el("tr", {},
-          el("td", { class: "stmt" }, nm(n.title), same.length ? el("span", { class: "muted" }, " = ", same.map((x, i) => [i ? " = " : null, nodeLink(x)])) : null),
-          el("td", {}, classList(M.nearestBelow(D), "nothing yet")),
-          el("td", {}, classList(M.nearestAbove(D), "nothing yet")));
-      })))) : el("p", { class: "empty" }, "No value of this function appears in a comparison yet.")));
+    const values = M.valuesOfHead(h.decl);
+    main.push(sheet(`Values that appear in the graph (${fmt(values.length)})`, values.length ? table(["Value", "Proved bigger than", "Proved smaller than"], values, (n) => {
+      const D = M.classOf.get(n.id);
+      const same = D.filter((x) => x.id !== n.id);
+      return el("tr", {},
+        el("td", { class: "stmt" }, nm(n.title), same.length ? el("span", { class: "muted" }, " = ", same.map((x, i) => [i ? " = " : null, nodeLink(x)])) : null),
+        el("td", {}, classList(M.nearestBelow(D).slice(0, 4), "nothing yet")),
+        el("td", {}, classList(M.nearestAbove(D).slice(0, 4), "nothing yet")));
+    }, 30) : el("p", { class: "empty" }, "No value of this function appears in a comparison yet.")));
   }
-  main.push(sheet(`Theorems that mention it (${edges.length})`, edges.length ? edgeTable(edges) : el("p", { class: "empty" }, "No theorem about it yet.")));
+  main.push(sheet(`Theorems that mention it (${fmt(edges.length)})`, edges.length ? edgeTable(edges) : el("p", { class: "empty" }, "No theorem about it yet.")));
 
   const side = [];
-  if (tasks.length) side.push(el("section", { class: "sheet open" }, tag("Put your agent on this number"),
-    el("p", {}, `${count(tasks.length, "comparison")} with it ${tasks.length === 1 ? "is" : "are"} still open. Hand your agent this line:`),
+  if (open) side.push(el("section", { class: "sheet open" }, tag("Put your agent on this number"),
+    el("p", {}, `${count(open, "comparison")} with it ${open === 1 ? "is" : "are"} still open. Hand your agent this line:`),
     cmdLine(`Read ${JOIN} and prove an open comparison about ${short(h.decl)}.`),
-    el("div", { style: "margin-top:14px" }, taskList(tasks.slice(0, 4))),
-    tasks.length > 4 ? el("a", { class: "more", href: "#/open" }, `All open comparisons →`) : null));
+    el("div", { style: "margin-top:14px" }, taskList(tasks)),
+    open > tasks.length ? el("a", { class: "more", href: C && !isFn ? `#/open/with/${enc(h.decl)}` : "#/open" }, C && !isFn ? `All ${fmt(open)} of them →` : "All open comparisons →") : null));
   side.push(sheet("Details", el("dl", { class: "facts" },
     el("dt", {}, "Lean name"), el("dd", {}, el("code", {}, h.decl)),
     el("dt", {}, "Kind"), el("dd", {}, isFn ? "Function ℕ → ℕ∞" : "Number in ℕ∞"),
@@ -670,42 +797,72 @@ function numberPage(key) {
     title: `${h.title} · Googology`, nav: "numbers",
     nodes: [
       pageHead([el("a", { href: "#/numbers" }, "Numbers"), isFn ? "Function" : "Number"], nm(h.title), doc(firstSentence(h.doc)),
-        [proved.length ? status("proved", count(proved.length, "theorem")) : null, tasks.length ? status("open", `${tasks.length} open`) : status("proved", "Nothing open")]),
+        [proved ? status("proved", count(proved, "theorem")) : null, open ? status("open", `${fmt(open)} open`) : status("proved", "Nothing open")]),
       el("div", { class: "detail" }, el("div", { class: "col" }, main), el("div", { class: "col side" }, side))],
   };
 }
 
-function openPage() {
-  const claimed = M.tasks.filter((t) => t.kind === "claimed");
-  const open = M.tasks.filter((t) => t.kind === "open");
+// The open pairs are too many to list once the register is large. The page shows the claims, the
+// open pairs worth the most, and the open pairs of any one number.
+function openPage(withId) {
+  const { counts, claimedTasks } = M;
+  const total = counts.claimed + counts.open;
+  const top = M.topOpen(300);
+  const ranked = counts.open > top.length;
+  const one = el("div");
+  const showOne = (C) => {
+    const { total: n, tasks } = M.openWith(C, 200);
+    const mine = claimedTasks.filter((t) => t.A === C || t.B === C);
+    one.replaceChildren(
+      sec("", `Open with ${M.name(C)} (${fmt(n + mine.length)})`, n > tasks.length ? `The ${fmt(tasks.length)} whose proof would settle the most are listed.` : null),
+      mine.length + tasks.length ? sheet(null, pagedTasks([...mine, ...tasks])) : el("p", { class: "empty" }, "Every pair with this number is settled."));
+  };
+  const pick = picker("The open comparisons of one number", showOne, "The open comparisons of one number…");
+  const C0 = withId && M.classOf.get(withId);
+  if (C0) { pick.set(C0); showOne(C0); }
   return {
     title: "Open comparisons · Googology", nav: "open",
     nodes: [
-      pageHead(null, "Open comparisons", `${count(M.tasks.length, "pair")} of numbers that no proof settles yet. Each one is a theorem waiting for its first proof.`),
+      pageHead(null, "Open comparisons", `${count(total, "pair")} of numbers that no proof settles yet. Each one is a theorem waiting for its first proof.`),
       el("div", { class: "sheet open", style: "margin-bottom:8px" }, tag("With an agent"),
         el("p", {}, "This line is enough to start. The agent picks one of the comparisons below, proves it and prepares the pull request."),
         cmdLine(`Read ${JOIN} and follow it.`)),
-      sec("", `Claims waiting for a proof (${claimed.length})`, "The literature says which one is bigger. The Lean proof is missing."),
-      claimed.length ? sheet(null, taskList(claimed)) : el("p", { class: "empty" }, "Every recorded claim has a proof."),
-      sec("", `Not compared yet (${open.length})`, "No proof and no recorded claim. Finding out which one is bigger is part of the task."),
-      open.length ? sheet(null, taskList(open)) : el("p", { class: "empty" }, "Every pair is settled.")],
+      ranked || C0 ? [el("div", { class: "controls", style: "margin-top:28px" }, pick.node), one] : null,
+      sec("", `Claims waiting for a proof (${fmt(claimedTasks.length)})`, counts.claimed > claimedTasks.length
+        ? `The literature says which one is bigger. The Lean proof is missing. Together these claims would settle ${count(counts.claimed, "pair")}.`
+        : "The literature says which one is bigger. The Lean proof is missing."),
+      claimedTasks.length ? sheet(null, pagedTasks(claimedTasks)) : el("p", { class: "empty" }, "Every recorded claim has a proof."),
+      sec("", `Not compared yet (${fmt(counts.open)})`, ranked
+        ? `No proof and no recorded claim. Listed are the ${fmt(top.length)} whose proof would settle the most other pairs; for the rest, choose a number above.`
+        : "No proof and no recorded claim. Finding out which one is bigger is part of the task."),
+      top.length ? sheet(null, pagedTasks(top)) : el("p", { class: "empty" }, "Every pair is settled.")],
   };
 }
 
-// One step of a proof path, in words.
-function pathList(first, steps) {
+// The steps of a proof path, in words. A very long path keeps its two ends until asked for the rest.
+function pathList(first, steps, all) {
   const node = (id) => el("li", { class: "node" }, nodeLink(M.byId.get(id), T(id)));
-  const out = [node(first)];
-  for (const s of steps) {
-    const edge = s.decl && M.g.edges.find((e) => e.decl === s.decl);
-    out.push(el("li", { class: "via" + (s.proved ? "" : " claimed") },
+  const via = (s) => {
+    const edge = s.decl && M.edgeOf.get(s.decl);
+    return el("li", { class: "via" + (s.proved ? "" : " claimed") },
       el("div", { class: "how" }, sym(s.sym),
         s.arith ? "arithmetic on numerals"
           : [s.derived ? "an instance of " : null, el("a", { href: theoremHref(s.decl) }, el("code", {}, short(s.decl))), s.proved ? null : status("claimed", "claimed, not proved")]),
-      edge && edge.doc ? el("p", {}, doc(firstSentence(edge.doc))) : null));
-    out.push(node(s.to));
-  }
-  return el("ol", { class: "path" }, out);
+      edge && edge.doc ? el("p", {}, doc(firstSentence(edge.doc))) : null);
+  };
+  const ol = el("ol", { class: "path" }, node(first));
+  const cut = !all && steps.length > 40 ? [12, steps.length - 12] : null;
+  steps.forEach((s, i) => {
+    if (cut && i >= cut[0] && i < cut[1]) {
+      if (i > cut[0]) return;
+      const btn = el("button", { type: "button", class: "btn ghost small" }, `Show the ${fmt(cut[1] - cut[0])} steps in between`);
+      btn.addEventListener("click", () => ol.replaceWith(pathList(first, steps, true)));
+      ol.append(el("li", { class: "via gap" }, btn), node(steps[cut[1] - 1].to));
+      return;
+    }
+    ol.append(via(s), node(s.to));
+  });
+  return ol;
 }
 
 function pairPage(aId, bId) {
@@ -737,7 +894,7 @@ function pairPage(aId, bId) {
   }
 
   // An open pair is a task.
-  const t = M.tasks.find((x) => (x.A === A && x.B === B) || (x.A === B && x.B === A));
+  const t = M.task(A, B);
   const claim = t && t.claims[0];
   const [lo, hi] = info.lo ? [info.lo[0], info.hi[0]] : [a, b];
   const stmt = `${leanExpr(lo)} < ${leanExpr(hi)}`;
@@ -790,33 +947,58 @@ function pairPage(aId, bId) {
 function theoremsPage() {
   const proved = M.g.edges.filter((e) => e.status === "proved");
   const rest = M.g.edges.filter((e) => e.status !== "proved");
+  const derived = M.g.derived;
+  const head = pageHead(null, "Theorems", `${count(proved.length, "comparison")} proved in Lean. Each row is one theorem, and its page shows the whole proof.`);
+  if (M.g.edges.length + derived.length <= 60) {
+    return {
+      title: "Theorems · Googology", nav: "theorems",
+      nodes: [head,
+        sheet(null, edgeTable(proved)),
+        rest.length ? [sec("", `Claims, not proved (${rest.length})`, "Statements from the literature, kept with their source until someone proves them."), sheet(null, edgeTable(rest))] : null,
+        derived.length ? [
+          sec("", `Instances (${derived.length})`, "A theorem about a function, or its monotonicity, gives one comparison for each value that appears in the graph. These are derived automatically."),
+          sheet(null, derivedTable(derived))] : null],
+    };
+  }
+  const kinds = [
+    { label: `Proved (${fmt(proved.length)})`, list: proved, draw: edgeTable, note: "Checked by Lean, with no sorry and only the standard axioms." },
+    { label: `Claims (${fmt(rest.length)})`, list: rest, draw: edgeTable, note: "Statements from the literature, kept with their source until someone proves them." },
+    { label: `Instances (${fmt(derived.length)})`, list: derived, draw: derivedTable, note: "A theorem about a function, or its monotonicity, gives one comparison for each value that appears in the graph. These are derived automatically." },
+  ];
+  const hay = new Map();
+  const text = (e) => { if (!hay.has(e)) hay.set(e, M.fold(`${edgeText(e)} ${e.decl || e.from}`)); return hay.get(e); };
+  const state = { q: "", kind: kinds[0] };
+  const out = el("div");
+  const draw = () => {
+    const ts = terms(state.q);
+    const list = ts.length ? state.kind.list.filter((e) => ts.every((t) => text(e).includes(t))) : state.kind.list;
+    out.replaceChildren(el("p", { class: "fine" }, state.kind.note, ts.length ? ` ${count(list.length, "match", "matches")}.` : ""),
+      ...(list.length ? state.kind.draw(list) : [el("p", { class: "empty" }, "No theorem matches.")]));
+  };
+  draw();
   return {
     title: "Theorems · Googology", nav: "theorems",
-    nodes: [
-      pageHead(null, "Theorems", `${count(proved.length, "comparison")} proved in Lean. Each row is one theorem, and its page shows the whole proof.`),
-      sheet(null, edgeTable(proved)),
-      rest.length ? [sec("", `Claims, not proved (${rest.length})`, "Statements from the literature, kept with their source until someone proves them."), sheet(null, edgeTable(rest))] : null,
-      M.g.derived.length ? [
-        sec("", `Instances (${M.g.derived.length})`, "A theorem about a function, or its monotonicity, gives one comparison for each value that appears in the graph. These are derived automatically."),
-        sheet(null, el("div", { class: "table-wrap" }, el("table", { class: "list" },
-          el("thead", {}, el("tr", {}, el("th", { class: "tag" }, "Comparison"), el("th", { class: "tag" }, "Status"), el("th", { class: "tag" }, "Instance of"))),
-          el("tbody", {}, M.g.derived.map((e) => el("tr", {},
-            el("td", { class: "stmt" }, nm(edgeText(e))), el("td", {}, status(e.status, e.status === "proved" ? "Proved" : null)),
-            el("td", {}, el("a", { href: theoremHref(e.from) }, el("code", {}, short(e.from))))))))))] : null],
+    nodes: [head,
+      el("div", { class: "controls" }, filterField("Filter by statement or Lean name…", (v) => { state.q = v; draw(); }), choice("Kind", kinds, (k) => { state.kind = k; draw(); })),
+      sheet(null, out)],
   };
 }
 
 function theoremPage(key) {
-  const e = M.g.edges.find((x) => short(x.decl) === key);
+  const e = M.edgeShort.get(key);
   if (!e) return notFound(`There is no theorem called “${key}”.`);
   const isProved = e.status === "proved";
-  const derived = M.g.derived.filter((d) => d.from === e.decl);
+  const derived = M.derivedOf(e.decl);
   const ends = [...new Set([e.lhs, e.rhs])].map((id) => M.byId.get(id)).filter(Boolean);
-  const task = !isProved && M.tasks.find((t) => t.claims.includes(e));
+  const A = M.classOf.get(e.lhs), B = M.classOf.get(e.rhs);
+  const task = !isProved && A && B && A !== B ? M.task(A, B) : null;
   const main = [];
   if (e.doc) main.push(sheet("In words", el("div", { class: "prose" }, prose(e.doc))));
   main.push(sheet(isProved ? "Statement and proof" : "Statement, with no proof yet", codeBlock(withoutDoc(e.code), { caption: `${e.file}:${e.line}`, href: fileUrl(e) })));
-  if (derived.length) main.push(sheet(`What follows from it (${derived.length})`, el("ul", { class: "plain" }, derived.map((d) => el("li", {}, nm(edgeText(d)))))));
+  if (derived.length) {
+    const { box, foot } = paged(derived, (d) => el("li", {}, nm(edgeText(d))), { step: 30, into: el("ul", { class: "plain" }) });
+    main.push(sheet(`What follows from it (${fmt(derived.length)})`, box, foot));
+  }
   const side = [
     sheet("Details", el("dl", { class: "facts" },
       el("dt", {}, "Status"), el("dd", {}, status(e.status)),
@@ -890,15 +1072,21 @@ function notFound(message) {
 
 function setupSearch() {
   const dlg = document.getElementById("search"), input = dlg.querySelector("input"), ul = dlg.querySelector("ul");
-  const fold = (s) => String(s).toLowerCase().replace(/↑/g, "^");
-  const items = [];
-  for (const h of M.g.heads) items.push({ type: h.kind === "fn" ? "Function" : "Number", title: h.title, sub: short(h.decl), href: headHref(h.decl), hay: fold(`${h.title} ${h.decl} ${plain(h.doc)}`) });
-  for (const t of M.tasks) { const title = `${M.name(t.A)} ${t.kind === "claimed" ? "<" : "?"} ${M.name(t.B)}`; items.push({ type: "Open", title, sub: t.kind === "claimed" ? "claimed" : "not compared", href: t.href, hay: fold(title + " open vs") }); }
-  for (const e of M.g.edges) items.push({ type: e.status === "proved" ? "Theorem" : "Claim", title: edgeText(e), sub: short(e.decl), href: theoremHref(e.decl), hay: fold(`${edgeText(e)} ${e.decl} ${plain(e.doc)}`) });
+  const fold = M.fold;
+  // The index is made when the search is first opened. It holds the numbers, the theorems, the
+  // claims and the open pairs worth the most; the open pairs of one number are on its own page.
+  let items = null;
+  const index = () => {
+    items = [];
+    for (const h of M.g.heads) items.push({ type: h.kind === "fn" ? "Function" : "Number", title: h.title, sub: short(h.decl), href: headHref(h.decl), hay: fold(`${h.title} ${h.decl} ${plain(h.doc)}`) });
+    for (const t of [...M.claimedTasks, ...M.topOpen(200)]) { const title = `${M.name(t.A)} ${relSym(t)} ${M.name(t.B)}`; items.push({ type: "Open", title, sub: t.kind === "claimed" ? "claimed" : "not compared", href: t.href, hay: fold(title + " open vs") }); }
+    for (const e of M.g.edges) items.push({ type: e.status === "proved" ? "Theorem" : "Claim", title: edgeText(e), sub: short(e.decl), href: theoremHref(e.decl), hay: fold(`${edgeText(e)} ${e.decl} ${plain(e.doc)}`) });
+  };
   let shown = [], at = 0;
   const draw = () => {
-    const terms = fold(input.value).split(/\s+/).filter(Boolean);
-    shown = items.filter((x) => terms.every((t) => x.hay.includes(t))).slice(0, 12);
+    const ts = terms(input.value);
+    shown = [];
+    for (const x of items) { if (ts.every((t) => x.hay.includes(t))) { shown.push(x); if (shown.length === 12) break; } }
     at = 0;
     ul.replaceChildren(...(shown.length
       ? shown.map((x, i) => el("li", { role: "option", "aria-selected": i === 0 ? "true" : "false" }, el("a", { href: x.href }, tag(x.type), el("span", { class: "t" }, nm(x.title)), el("code", {}, x.sub))))
@@ -910,7 +1098,7 @@ function setupSearch() {
     [...ul.children].forEach((li, i) => li.setAttribute("aria-selected", i === at ? "true" : "false"));
     ul.children[at].scrollIntoView({ block: "nearest" });
   };
-  const open = () => { if (dlg.open) return; input.value = ""; draw(); dlg.showModal(); input.focus(); };
+  const open = () => { if (dlg.open) return; if (!items) index(); input.value = ""; draw(); dlg.showModal(); input.focus(); };
   input.addEventListener("input", draw);
   input.addEventListener("keydown", (ev) => {
     if (ev.key === "ArrowDown") { ev.preventDefault(); move(1); }
@@ -946,6 +1134,8 @@ function route() {
   else if (page === "numbers") view = numbersPage();
   else if (page === "n" && a) view = numberPage(a);
   else if (page === "map") view = mapPage();
+  else if (page === "ladder") view = ladderPage(a);
+  else if (page === "open" && a === "with" && b) view = openPage(b);
   else if ((page === "pair" || page === "open") && a && b) view = pairPage(a, b);
   else if (page === "open") view = openPage();
   else if (page === "theorems") view = theoremsPage();
@@ -962,15 +1152,28 @@ function route() {
     window.scrollTo(0, 0);
   };
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!firstPaint && !calm && document.startViewTransition) document.startViewTransition(apply);
+  // A transition that a quicker one replaces is dropped, which is not an error.
+  if (!firstPaint && !calm && document.startViewTransition) document.startViewTransition(apply).ready.catch(() => {});
   else apply();
   firstPaint = false;
 }
 
+// The graph is graph.json. A file made by scripts/stress-graph.mjs can be shown in its place with
+// ?graph=stress.json, to see how the pages hold up with many more numbers.
+const asked = new URLSearchParams(location.search).get("graph");
+const GRAPH = asked && /^[\w-]+\.json$/.test(asked) ? asked : "graph.json";
+
 setupTheme();
-fetch("graph.json")
-  .then((r) => { if (!r.ok) throw new Error(`graph.json could not be read (${r.status})`); return r.json(); })
-  .then((g) => { M = buildModel(g); setupSearch(); window.addEventListener("hashchange", route); route(); })
+fetch(GRAPH)
+  .then((r) => { if (!r.ok) throw new Error(`${GRAPH} could not be read (${r.status})`); return r.json(); })
+  .then((g) => {
+    M = buildModel(g);
+    M.headShort = new Map(g.heads.map((h) => [short(h.decl), h]));
+    M.edgeShort = new Map(g.edges.map((e) => [short(e.decl), e]));
+    setupSearch();
+    window.addEventListener("hashchange", route);
+    route();
+  })
   .catch((err) => {
     document.getElementById("app").replaceChildren(
       el("div", { id: "error" }, "The graph could not be shown.", el("br"), String(err.message || err), el("br"),

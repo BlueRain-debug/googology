@@ -57,10 +57,19 @@ structure EdgeDecl where
   source : Option String := none
   deriving Inhabited
 
-initialize nodeExt : SimplePersistentEnvExtension NodeDecl (Array NodeDecl) ←
+/-- The registered nodes, in the order they were registered, and their names for lookup. -/
+structure NodeState where
+  decls : Array NodeDecl := #[]
+  names : NameSet := {}
+  deriving Inhabited
+
+def NodeState.add (s : NodeState) (d : NodeDecl) : NodeState :=
+  { decls := s.decls.push d, names := s.names.insert d.decl }
+
+initialize nodeExt : SimplePersistentEnvExtension NodeDecl NodeState ←
   registerSimplePersistentEnvExtension {
-    addEntryFn := Array.push
-    addImportedFn := fun ass => ass.foldl (· ++ ·) #[]
+    addEntryFn := NodeState.add
+    addImportedFn := fun ass => ass.foldl (fun s ds => ds.foldl NodeState.add s) {}
   }
 
 initialize edgeExt : SimplePersistentEnvExtension EdgeDecl (Array EdgeDecl) ←
@@ -96,7 +105,7 @@ def parseEndpoint (e : Expr) : MetaM Endpoint := do
       return { id := toString k, kind, lit := some k }
   let some head := e.getAppFn.constName?
     | throwError "the endpoint {e} must be a registered node, possibly applied to arguments"
-  unless (nodeExt.getState (← getEnv)).any (·.decl == head) do
+  unless (nodeExt.getState (← getEnv)).names.contains head do
     throwError "{head} is not registered as a googol_node"
   let args := e.getAppArgs
   let natArg := if args.size == 1 then args[0]!.nat? else none

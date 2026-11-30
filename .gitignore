@@ -3,3 +3,5 @@
 *.ilean
 site/graph.json
 .wrangler/
+site/open.json
+site/stress*.json

@@ -28,8 +28,8 @@ The last command must end with `OK: ...`. The Lean and Mathlib versions are pinn
 
 ### A proof
 
-Take a comparison from the list of open ones (the *Open comparisons* page of the site, or
-`site/graph.json` after `./scripts/build-site.sh`). Write one theorem and tag it:
+Take a comparison from the list of open ones: the *Open comparisons* page of the site, or
+<https://googology.org/open.json>, which `./scripts/build-site.sh` also writes to `site/open.json`. Write one theorem and tag it:
 
 ```lean
 /-- A googol is smaller than a googolplex. -/
