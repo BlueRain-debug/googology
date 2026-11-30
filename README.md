@@ -80,10 +80,11 @@ person.
 lake env lean scripts/Graph.lean > graph.json
 ```
 
-`graph.json` holds the definitions (`heads`, with docstring and source text), the numbers that
-appear in a comparison (`nodes`), the declared edges (`edges`, with status, source, axioms and
-source text), the number edges derived from function edges and monotonicity (`derived`) and the
-contradictions among the edges (`contradictions`).
+`graph.json` holds the definitions (`heads`, with docstring and source text), the files they are in
+(`families`, each with its module docstring), the numbers that appear in a comparison (`nodes`),
+the declared edges (`edges`, with status, source, axioms and source text), the number edges derived
+from function edges and monotonicity (`derived`) and the contradictions among the edges
+(`contradictions`).
 
 It holds the edges and not what follows from them. The order of two numbers that no single edge
 compares is worked out by whoever reads the file (`site/model.js` does it for the site), so the
@@ -105,11 +106,20 @@ not kept in the repository.
 
 ### Many numbers
 
-No page lists every number or every pair. Numbers are chosen by typing part of a name; long lists
-are filtered and shown a part at a time; the ladder shows landmarks and the map shows a picture of
-the whole with a window of single cells, once there are more than a couple of dozen numbers. The
-open pairs are ranked by how many other pairs a proof would settle, and only the first of them are
-listed.
+The site is laid out so that every page stays the same size however many numbers there are.
+
+- **The scale** is one picture at every size. It draws a dozen rungs of the longest proved chain;
+  between two rungs that are not neighbours, a folded line says how many numbers lie in between,
+  and opens that stretch as the same picture. A stretch of two dozen numbers or fewer also shows
+  every pair in it as a matrix. The address of a stretch is the two numbers at its ends.
+- **Numbers** is a register: a table, biggest first, that can be filtered by name, kind, place and
+  family. A family is one Lean file; its module docstring is the head of the family's page.
+- **Open work is counted in numbers, not pairs.** The pairs nobody has compared grow with the
+  square of the numbers; the numbers with no fixed place on the scale grow in step with them. The
+  open page lists the claims first, then those numbers, each with the one comparison that would
+  place it best, and last the open pairs ranked by how many other pairs a proof would settle.
+
+Numbers are chosen by typing part of a name, and long lists are shown a part at a time.
 
 To see the site with more numbers than the library has, make a synthetic graph and open it:
 
@@ -125,11 +135,11 @@ limit of 25 MB for one file at about the same size. Past that, the source text h
 
 | Page | Shows |
 |---|---|
-| Home | A comparator for any two numbers, the counts, the ladder of proved comparisons, the map of every pair, where to start |
-| Numbers, and a page per number | The docstring, the definition in Lean, the number against the others (all of them, or its closest neighbours), the theorems about it |
-| Map, and the whole ladder | Every pair of numbers: proved, claimed or open. The longest chain of proved comparisons, rung by rung |
+| Home | A comparator for any two numbers, the counts, the scale, where to start |
+| Numbers, a page per family and a page per number | The register of definitions. For one number: the docstring, the definition in Lean, its place on the scale, the number against its closest neighbours, the theorems about it |
+| Scale | The longest chain of proved comparisons and the numbers beside it that have no fixed place yet. Any stretch of it can be opened, down to single theorems and single pairs |
 | A page per pair | For a settled pair, the proof path: the theorems that give the comparison, step by step. For an open pair, the exact Lean statement to prove, what is known about both sides, a line to hand to an agent |
-| Open comparisons | The claims waiting for a proof, the open pairs worth the most, and the open pairs of any one number |
+| Open comparisons | The claims waiting for a proof, the numbers with no fixed place, the open pairs worth the most, and the open pairs of any one number |
 | Theorems, and a page per theorem | The statement and proof as written, the axioms it uses |
 | Contribute | How to take part, with an agent or by hand |
 

@@ -474,33 +474,6 @@
       return all.sort((x, y) => (x.kind === "claimed" ? 0 : 1) - (y.kind === "claimed" ? 0 : 1) || y.score - x.score).slice(0, limit);
     };
 
-    // The share of pairs proved, for a picture of the whole map in size × size blocks. Block 0
-    // holds the biggest numbers.
-    const range = (rows, i, lo, hi) => {
-      let c = 0;
-      const a = i * W, x0 = lo >>> 5, x1 = (hi - 1) >>> 5;
-      for (let x = x0; x <= x1; x++) {
-        let w = rows[a + x];
-        if (x === x0) w &= ~0 << (lo & 31);
-        if (x === x1 && (hi & 31)) w &= (1 << (hi & 31)) - 1;
-        c += popcount(w >>> 0);
-      }
-      return c;
-    };
-    const blocks = (size) => {
-      const B = Math.min(size, K), share = new Float32Array(B * B);
-      const lo = (b) => Math.floor(((B - 1 - b) * K) / B), hi = (b) => Math.floor(((B - b) * K) / B);
-      for (let r = 0; r < B; r++) for (let c = 0; c < B; c++) {
-        let n = 0, cells = (hi(r) - lo(r)) * (hi(c) - lo(c));
-        for (let i = lo(r); i < hi(r); i++) {
-          n += range(reach, i, lo(c), hi(c)) + range(reachT, i, lo(c), hi(c));
-          if (i >= lo(c) && i < hi(c)) { n -= 2; cells--; }
-        }
-        share[r * B + c] = cells > 0 ? n / cells : -1;
-      }
-      return { B, share, rowsOf: (b) => [lo(b), hi(b)] };
-    };
-
     // Finding a class by what a person types.
     const fold = (s) => String(s).toLowerCase().replace(/↑/g, "^");
     let hay = null;
@@ -522,7 +495,7 @@
       g, byId, nums, isLit, classes, sorted: classes, classOf, name, leq, below, chain, floating, span,
       nearestBelow, nearestAbove, pairState, pairInfo, pairHref, stepsOf, counts, pairCount: counts.pairs, known,
       task, claimedTasks, topOpen, openWith, headOf, edgeOf, edgesOfHead, derivedOf, valuesOfHead, headInfo,
-      tasksOfHead, blocks, findClasses, fold,
+      tasksOfHead, findClasses, fold,
     };
   }
 

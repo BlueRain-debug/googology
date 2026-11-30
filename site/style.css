@@ -516,28 +516,46 @@ dialog#search .none { padding: 18px 20px; margin: 0; }
 .pager[hidden] { display: none; }
 .meta-row { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; margin: 14px 0; }
 
-/* A stretch of the ladder that is not drawn. */
-.step.gap::before { display: none; }
-.step.gap { min-height: 46px; }
-.step.gap a b { color: var(--ink-3); background: none; padding: 3px 3px; font-size: 15px; }
+/* Parts of a long list that are left out. */
 .chain .skip { font: 400 13px var(--sans); color: var(--ink-3); white-space: nowrap; }
 .versus li.skip > div { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; align-items: center; padding: 7px 4px; }
 .versus li.skip .nm { font: 400 13.5px/1.3 var(--sans); color: var(--ink-3); }
 .path li.via.gap { border-left-style: dotted; }
 
-/* The whole map as one picture, with a frame over the part drawn cell by cell. */
-.mapbig { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 26px; align-items: start; margin-bottom: 22px; }
-.mapbig p { margin: 0 0 12px; font-size: 14px; color: var(--ink-2); max-width: 46ch; }
-.mapbig .pick { max-width: 340px; }
-.overview { position: relative; aspect-ratio: 1; border: 1px solid var(--line-2); background: var(--sheet); cursor: crosshair; overflow: hidden; }
-.overview canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
-:root[data-theme="dark"] .overview canvas { filter: invert(1); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .overview canvas { filter: invert(1); } }
-.overview .frame { position: absolute; box-sizing: border-box; min-width: 9px; min-height: 9px; border: 2px solid var(--signal); background: var(--signal-wash); pointer-events: none; }
-.arrows { display: flex; gap: 6px; margin: 12px 0; }
-.arrows .btn { min-width: 38px; justify-content: center; }
+/* A stretch of the scale that is folded: it says how much it holds, and opens. */
+.step.gap { min-height: 54px; padding-top: 6px; padding-bottom: 6px; }
+.step.gap::before { top: 0; bottom: 0; left: 10px; width: 0; border-top: 0; border-left: 2px dotted var(--ink-3); }
+.step.gap a { font: 400 13px/1.35 var(--sans); color: var(--ink-2); display: flex; gap: 18px; align-items: center; justify-content: space-between; width: 100%; max-width: 400px; padding: 8px 12px; border: 1px dashed var(--line-2); border-radius: 2px; background: var(--sheet); }
+.step.gap a .what { display: grid; gap: 1px; min-width: 0; }
+.step.gap a b { font: 500 13px var(--mono); color: var(--ink); background: none; padding: 0; }
+.step.gap a small { font-size: 12px; color: var(--ink-3); }
+.step.gap a i { font-style: normal; font-weight: 500; color: var(--ink); white-space: nowrap; }
+.step.gap a:hover { border-style: solid; border-color: var(--ink); color: var(--ink); }
 
-/* ---------- small screens ---------- */
+/* The register of numbers: a table, with what cuts it down above it. */
+label.sel { display: inline-flex; align-items: center; gap: 8px; }
+label.sel select { appearance: none; -webkit-appearance: none; font: 500 13px/1 var(--sans); color: var(--ink); background-color: var(--paper); border: 1px solid var(--line-2); border-radius: 2px; padding: 10px 28px 10px 11px; max-width: 240px; text-overflow: ellipsis; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; background-size: 10px 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 18px; }
+.chips > .tag { margin-right: 6px; }
+.chips a { display: inline-flex; gap: 9px; align-items: baseline; padding: 6px 11px; border: 1px solid var(--line-2); border-radius: 2px; background: var(--sheet); text-decoration: none; font: 400 16px/1.2 var(--serif); }
+.chips a span { font: 400 12px var(--mono); color: var(--ink-3); }
+.chips a:hover { border-color: var(--ink); }
+.tally { margin: 0 0 14px; }
+table.list td .blurb { font: 400 13.5px/1.45 var(--sans); color: var(--ink-2); margin-top: 3px; max-width: 62ch; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+table.list td .tag.kind { margin-left: 10px; }
+table.list td.place { white-space: nowrap; }
+table.list td.fig, table.list th:nth-child(n+3).fig { font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+table.list a.go { white-space: nowrap; font-weight: 500; }
+
+/* The figures at the head of the open page: each leads to its part. */
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); border: 1px solid var(--line-2); background: var(--sheet); margin-bottom: 20px; }
+.figures a { display: block; padding: 16px 20px; text-decoration: none; border-right: 1px solid var(--line); }
+.figures a:last-child { border-right: 0; }
+.figures a b { display: block; font: 500 34px/1.1 var(--serif); letter-spacing: -0.02em; }
+.figures a span { font-size: 13.5px; color: var(--ink-2); }
+.figures a:hover span { color: var(--ink); text-decoration: underline; }
+
 
 @media (max-width: 1020px) {
   .hero { grid-template-columns: minmax(0, 1fr); gap: 36px; padding-top: 44px; }
@@ -564,8 +582,8 @@ dialog#search .none { padding: 18px 20px; margin: 0; }
   .sec .no { margin-bottom: 8px; }
   .sec p { grid-column: 1; }
   .cmp .picks { grid-template-columns: minmax(0, 1fr); }
-  .mapbig { grid-template-columns: minmax(0, 1fr); }
-  .overview { max-width: 320px; }
+  .figures a { border-right: 0; border-bottom: 1px solid var(--line); }
+  .figures a:last-child { border-bottom: 0; }
   .cmp .picks .vs { text-align: center; }
   .matrix th.row { font-size: 14px; max-width: 116px; overflow: hidden; text-overflow: ellipsis; padding-right: 8px; }
   .matrix th.col, .matrix td { width: 38px; min-width: 38px; }
@@ -575,4 +593,6 @@ dialog#search .none { padding: 18px 20px; margin: 0; }
   .rows .go { display: none; }
   .prose p { font-size: 18px; }
   .rung .name { font-size: 22px; }
+  table.list td.place { white-space: normal; min-width: 150px; }
+  .step.gap a { gap: 10px; }
 }

@@ -274,8 +274,24 @@ def build : CoreM Built := do
     sources := sources'
     heads := heads.push <| Json.mkObj <|
       [("decl", toJson d.decl), ("title", fillTitle d.title #[]), ("kind", d.kind)] ++ info
+  -- The files that hold the nodes, each with the text written at its head. A file is a family of
+  -- numbers, and that text is what the site says about the family.
+  let mut seen : NameSet := {}
+  let mut families : Array Json := #[]
+  for d in nodeDecls do
+    let some mod := env.getModuleFor? d.decl | continue
+    if seen.contains mod then continue
+    seen := seen.insert mod
+    let doc : Json := match getModuleDoc? env mod with
+      | some docs => match docs[0]? with
+        | some first => Json.str first.doc
+        | none => Json.null
+      | none => Json.null
+    families := families.push <| Json.mkObj [
+      ("module", toJson mod), ("file", mod.toString.replace "." "/" ++ ".lean"), ("doc", doc)]
   let json := Json.mkObj [
     ("lean", Lean.versionString),
+    ("families", toJson families),
     ("heads", toJson heads),
     ("nodes", toJson (nodes.map (·.toJson titles))),
     ("edges", toJson declared),

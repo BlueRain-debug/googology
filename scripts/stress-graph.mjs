@@ -16,13 +16,14 @@ const heads = [], nodes = [], edges = [], derived = [];
 const doc = (t) => `${t} is a number made for a test. It stands in for a real definition, with a description of about this length, so that the size of the file is realistic. The name was drawn at random.`;
 // Every item has a hidden value; a bigger value is a bigger number.
 const items = [];
+const FAMILIES = Math.max(3, Math.round(n / 40));
 const used = new Set();
 for (let i = 0; i < n; i++) {
   let title;
   do { title = A[int(A.length)] + Bn[int(Bn.length)] + (rnd() < 0.5 ? Bn[int(Bn.length)] : "") + (rnd() < 0.7 ? "-" + (1 + int(999)) : ""); } while (used.has(title));
   used.add(title);
   const decl = `Googology.Stress.x${i}`;
-  heads.push({ decl, title, kind: "num", doc: doc(title), module: "Googology.Stress", file: "Googology/Stress.lean", line: 10 + 4 * i, endLine: 12 + 4 * i, code: `/-- ${doc(title)} -/\n@[googol_node "${title}"]\nnoncomputable def x${i} : Num := ((${i} : ℕ) : ℕ∞)` });
+  heads.push({ decl, title, kind: "num", doc: doc(title), module: `Googology.Stress.Family${i % FAMILIES}`, file: "Googology/Stress.lean", line: 10 + 4 * i, endLine: 12 + 4 * i, code: `/-- ${doc(title)} -/\n@[googol_node "${title}"]\nnoncomputable def x${i} : Num := ((${i} : ℕ) : ℕ∞)` });
   nodes.push({ id: decl, title, kind: "num", head: decl, natArg: null, lit: null });
   items.push({ id: decl, v: (i + 1) * 1000 });
 }
@@ -68,5 +69,7 @@ for (let i = 0; i < m * 0.9; i++) {
   if (a === b || (sorted[a].lit && sorted[b].lit)) continue;
   edge(sorted[a], sorted[b], rel(sorted[a], sorted[b], 0.7), rnd() < 0.06 ? "claimed" : "proved");
 }
-const g = { lean: "Lean (version 4.36.0, synthetic)", heads, nodes, edges, derived, contradictions: [] };
+const families = Array.from({ length: FAMILIES }, (_, k) => ({ module: `Googology.Stress.Family${k}`, file: `Googology/Stress/Family${k}.lean`, doc: `# The ${A[k % A.length].toLowerCase()} numbers, part ${k + 1}\n\nA family made for a test. It stands in for one file of the library.` }));
+families.push({ module: "Googology.Stress", file: "Googology/Stress.lean", doc: "# Test functions" });
+const g = { lean: "Lean (version 4.36.0, synthetic)", families, heads, nodes, edges, derived, contradictions: [] };
 process.stdout.write(JSON.stringify(g));
