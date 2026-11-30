@@ -107,7 +107,7 @@
   {
     "id": "goodstein-1944", "title": "On the Restricted Ordinal Theorem",
     "authors": "R. L. Goodstein", "year": 1944, "venue": "The Journal of Symbolic Logic 9, 33–41",
-    "url": "https://doi.org/10.2307/2268019", "pdf": "https://fa.ewi.tudelft.nl/~hart/37/onderwijs/verzamelingenleer/materiaal/goodstein.pdf",
+    "url": "https://doi.org/10.2307/2268019", "pdf": "https://web.archive.org/web/20260406155309id_/https://fa.ewi.tudelft.nl/~hart/onderwijs/verzamelingenleer/materiaal/goodstein.pdf",
     "passages": [
       { "at": "Hereditary base substitution and descent, pp. 33–35", "page": 2, "entries": ["goodstein"], "note": "Goodstein treats nondecreasing schedules of bases. This register uses the consecutive bases 2, 3, 4, … and counts operations to the first zero." }
     ]
