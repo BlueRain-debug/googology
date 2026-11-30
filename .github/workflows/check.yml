@@ -1,0 +1,49 @@
+# The checker, run on every pull request and on main. It is the same script that anyone can run
+# locally: ./scripts/check.sh. A pull request counts when this run is green.
+#
+# A pull request from a fork runs here with a read-only token and no secrets. Lean can run code
+# while it compiles, so nothing in this workflow may ever be given a secret or write access.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The checker itself is not something a proof may change. A pull request that touches it is
+      # still checked, and is marked so that a person reads that part before merging.
+      - name: Say whether the pull request touches the checker
+        if: github.event_name == 'pull_request'
+        run: |
+          changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+          guarded=$(printf '%s\n' "$changed" | grep -E '^(scripts/|\.github/|Googology/Graph/|lakefile\.toml$|lake-manifest\.json$|lean-toolchain$)' || true)
+          if [ -n "$guarded" ]; then
+            echo "::warning title=Touches the checker::This pull request changes files that decide what counts. A person must read them before merging: $(printf '%s' "$guarded" | tr '\n' ' ')"
+          fi
+
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Get the Mathlib build cache
+        run: lake exe cache get
+
+      - name: Check
+        run: ./scripts/check.sh

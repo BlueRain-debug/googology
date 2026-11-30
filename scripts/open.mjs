@@ -43,12 +43,21 @@ const open = M.topOpen(LIMIT).map((t) => {
   };
 });
 
+// Numbers that the literature names and the library does not define yet: site/wanted.json, less
+// the ones that have a definition by now.
+const defined = new Set(M.g.heads.map((h) => short(h.decl)));
+const listed = JSON.parse(readFileSync(join(site, "wanted.json"), "utf8")).wanted;
+const stale = listed.filter((w) => defined.has(w.name));
+if (stale.length) console.log(`site/wanted.json still lists numbers that are defined now: ${stale.map((w) => w.name).join(", ")}. Remove them.`);
+const wanted = listed.filter((w) => !defined.has(w.name));
+
 const out = {
-  about: "Comparisons of large numbers that no Lean proof settles yet. Read https://googology.org/join.txt for how to prove one.",
-  counts: { numbers: M.classes.length, pairs: M.counts.pairs, proved: M.counts.proved, claimed: M.counts.claimed, open: M.counts.open },
+  about: "What is left to do on https://googology.org: comparisons of large numbers that no Lean proof settles yet, and numbers that have no Lean definition yet. Read https://googology.org/join.txt for how to do one.",
+  counts: { numbers: M.classes.length, pairs: M.counts.pairs, proved: M.counts.proved, claimed: M.counts.claimed, open: M.counts.open, wanted: wanted.length },
   claims,
   open,
   openListed: open.length,
+  wanted,
 };
 writeFileSync(join(site, "open.json"), JSON.stringify(out, null, 1) + "\n");
-console.log(`Wrote site/open.json: ${claims.length} claims, ${open.length} of ${M.counts.open} open pairs.`);
+console.log(`Wrote site/open.json: ${claims.length} claims, ${open.length} of ${M.counts.open} open pairs, ${wanted.length} numbers to define.`);

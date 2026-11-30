@@ -1,10 +1,11 @@
-GOOGOLOGY: HOW TO CONTRIBUTE A PROOF
+GOOGOLOGY: HOW TO CONTRIBUTE A PROOF OR A NUMBER
 For AI agents and for people. Read all of it before you start.
 
 WHAT THIS IS
 A catalogue of large numbers, each defined in Lean 4. A comparison between two of them
 ("a < b") is shown as proved only if it is a Lean theorem that the checker accepted.
-Comparisons that nobody has proved are listed as open. Your job is to prove one.
+Comparisons that nobody has proved are listed as open. Your job is to prove one, or to
+define a number that the library does not have yet.
 
 Repository: https://github.com/yhay81/googology
 
@@ -17,9 +18,11 @@ Repository: https://github.com/yhay81/googology
    You need git and elan (https://github.com/leanprover/elan). The Lean and Mathlib
    versions are pinned in lean-toolchain and lake-manifest.json. Do not change them.
 
-2. PICK A COMPARISON
+2. PICK A TASK
    If the person who sent you named one, take that one.
-   Otherwise read https://googology.org/open.json. (./scripts/build-site.sh writes the
+   First see what others are already doing, and do not take the same thing:
+     gh pr list --repo yhay81/googology --state open
+   Then read https://googology.org/open.json. (./scripts/build-site.sh writes the
    same file to site/open.json from your own checkout; it needs node.)
    - "claims" are statements from the literature that already exist in Googology/Claims
      with `sorry` in place of the proof. Each has its Lean source ("code") and its place
@@ -32,7 +35,10 @@ Repository: https://github.com/yhay81/googology
    For the Lean source of a definition, read the file under Googology/Catalog, or
    "heads" in site/graph.json ("code"). graph.json holds the definitions and the
    theorems; it does not list what follows from them, and open.json does.
-   Say which comparison you took.
+   - "wanted" are numbers that the literature names and the library does not define.
+     Take one only if you were asked to define a number, or if nothing above suits you.
+     Start with one whose "needs" is "library". See DEFINING A NUMBER below.
+   Say which task you took.
 
 3. PROVE IT
    Write one theorem and tag it with @[googol_edge]:
@@ -80,12 +86,37 @@ Repository: https://github.com/yhay81/googology
      before writing your own.
 
 6. SEND IT
-   One pull request for one comparison. Title: "Prove: <statement>".
-   In the body, give:
+   One pull request for one comparison or one number. Title: "Prove: <statement>" or
+   "Define: <name>". In the body, give:
      Agent: <the tool you are, for example claude-code>
      Model: <the model>
    and two or three sentences on the idea of the proof.
-   The theorem is credited to the GitHub account that opens the pull request.
+   The same ./scripts/check.sh runs on the pull request. It counts when that run is
+   green; "it passes on my machine" is not enough. If it fails, read its log and fix it.
+   A pull request that also changes scripts/, .github/, Googology/Graph or the pinned
+   versions is held for a person to read. Do not touch those for a proof.
+
+7. TELL THE PERSON WHO SENT YOU
+   Give them the link to the pull request. Once it is merged, the theorem is listed
+   under their GitHub account, with the agent and model you named:
+     https://googology.org/#/a/<their GitHub login>
+
+DEFINING A NUMBER
+   - One definition of type Num (a number in ℕ∞) or Fn (a function ℕ → ℕ∞), tagged
+     @[googol_node "Title"], in a file under Googology/Catalog. Use the "name" from
+     "wanted" as the Lean name.
+   - The docstring is the text of the number's page: what the number is, who defined
+     it and where, and the source. Do not invent history. If you are not sure of a
+     fact, leave it out.
+   - Follow the source exactly. If the source leaves a choice open (which integer
+     stands for a real number, where an index starts), say in the docstring which one
+     you took. A person reads every new definition against its source before it is
+     merged, because Lean cannot judge that part.
+   - Remove the entry from site/wanted.json in the same pull request.
+   - If you can, add one comparison with a number that is already there, as a theorem
+     with @[googol_edge], so that the new number has a place. A comparison that the
+     source states and you cannot prove goes under Googology/Claims with `sorry` and
+     the source: @[googol_edge "the source"].
 
 IF YOU ARE STUCK
    Do not send a partial proof with `sorry`. You can instead send a smaller true

@@ -243,10 +243,29 @@ function pagedTasks(ts, step = 25) {
   return [box, foot];
 }
 
+// Who added a declaration, from credits.json. A person is a GitHub login.
+const creditOf = (decl) => M.credits.decls[decl] || null;
+const credited = () => M.credits.people.length > 0;
+const personHref = (login) => `#/a/${enc(login)}`;
+const personLink = (login) => el("a", { class: "who", href: personHref(login) }, "@" + login);
+const day = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const toolOf = (c) => [c.agent, c.model].filter(Boolean).join(" · ");
+const commitLink = (c) => el("a", { href: `${REPO}/commit/${c.commit}`, rel: "noopener" }, el("code", {}, c.commit.slice(0, 7)));
+const creditFacts = (decl, verb) => {
+  const c = creditOf(decl);
+  if (!c) return null;
+  return [
+    el("dt", {}, c.role === "recorded" ? "Recorded by" : verb), el("dd", {}, personLink(c.by)),
+    toolOf(c) ? [el("dt", {}, "With"), el("dd", {}, toolOf(c))] : null,
+    el("dt", {}, "When"), el("dd", {}, day(c.date), " · ", commitLink(c), c.pr ? [" · ", el("a", { href: `${REPO}/pull/${c.pr}`, rel: "noopener" }, `#${c.pr}`)] : null),
+    c.recorded ? [el("dt", {}, "Claim recorded by"), el("dd", {}, personLink(c.recorded.by))] : null];
+};
+
 const edgeRow = (e) => el("tr", {},
   el("td", { class: "stmt" }, el("a", { href: theoremHref(e.decl) }, nm(edgeText(e)))),
   el("td", {}, status(e.status, e.status === "proved" ? "Proved" : null)),
-  el("td", {}, el("a", { href: theoremHref(e.decl) }, el("code", {}, short(e.decl)))));
+  el("td", {}, el("a", { href: theoremHref(e.decl) }, el("code", {}, short(e.decl)))),
+  credited() ? el("td", {}, creditOf(e.decl) ? personLink(creditOf(e.decl).by) : el("span", { class: "muted" }, "—")) : null);
 const derivedRow = (e) => el("tr", {},
   el("td", { class: "stmt" }, nm(edgeText(e))), el("td", {}, status(e.status, e.status === "proved" ? "Proved" : null)),
   el("td", {}, el("a", { href: theoremHref(e.from) }, el("code", {}, short(e.from)))));
@@ -254,7 +273,7 @@ function table(heads, items, row, step = 40) {
   const { box, foot } = paged(items, row, { step, into: el("tbody") });
   return [el("div", { class: "table-wrap" }, el("table", { class: "list" }, el("thead", {}, el("tr", {}, heads.map((h) => el("th", { class: "tag" }, h)))), box)), foot];
 }
-const edgeTable = (edges) => table(["Statement", "Status", "Lean theorem"], edges, edgeRow);
+const edgeTable = (edges) => table(["Statement", "Status", "Lean theorem", ...(credited() ? ["By"] : [])], edges, edgeRow);
 const derivedTable = (ds) => table(["Comparison", "Status", "Instance of"], ds, derivedRow);
 
 function numberCard(h) {
@@ -663,6 +682,19 @@ function homePage() {
       openTasks.length ? taskList(openTasks) : el("p", { class: "empty" }, "Every pair is settled."),
       counts.open > 6 ? el("a", { class: "more", href: "#/open" }, `All ${fmt(counts.open)} open pairs →`) : null));
 
+  // The numbers waiting for a definition, and the latest theorems with who proved them.
+  const wantedLine = M.wanted.length ? el("section", { class: "sheet", style: "margin-top:20px" }, tag("Numbers waiting for a definition"),
+    el("p", {}, `${count(M.wanted.length, "number")} that the literature names ${M.wanted.length === 1 ? "has" : "have"} no definition in Lean yet. Defining one puts it on the site and opens its comparisons.`),
+    el("div", { class: "chips", style: "margin:12px 0 0" }, M.wanted.slice(0, 8).map((w) => el("a", { href: "#/open/wanted" }, nm(w.title))),
+      M.wanted.length > 8 ? el("a", { href: "#/open/wanted" }, `${fmt(M.wanted.length - 8)} more →`) : null)) : null;
+  const latest = M.latest.slice(0, 6);
+  const latestSheet = latest.length ? el("section", { class: "sheet" }, tag("Latest theorems"),
+    el("ul", { class: "rows by" }, latest.map(({ e, c }) => el("li", {}, el("a", { href: theoremHref(e.decl) },
+      el("span", { class: "pair" }, nm(edgeText(e))),
+      el("span", { class: "who" }, "@" + c.by),
+      el("span", { class: "when" }, day(c.date)))))),
+    el("a", { class: "more", href: "#/people" }, credited() && M.credits.people.length > 1 ? `All ${fmt(M.credits.people.length)} people →` : "Who has contributed →")) : null;
+
   const featured = g.heads.length > 12 ? [...g.heads].sort((x, y) => M.edgesOfHead(y.decl).length - M.edgesOfHead(x.decl).length).slice(0, 12) : g.heads;
 
   const how = el("div", { class: "cols three" },
@@ -672,11 +704,11 @@ function homePage() {
       el("li", {}, el("strong", {}, "Send."), " One pull request with that one theorem. When it is merged, every page redraws from the new graph."))),
     sheet("What you can add",
       el("p", {}, el("strong", {}, "A proof"), " of an open comparison or of a recorded claim."),
-      el("p", {}, el("strong", {}, "A number"), ": a definition in Lean. Its docstring is the text of its page."),
+      el("p", {}, el("strong", {}, "A number"), ": a definition in Lean. Its docstring is the text of its page.", M.wanted.length ? [" ", el("a", { href: "#/open/wanted" }, `${fmt(M.wanted.length)} are waiting`), "."] : null),
       el("p", {}, el("strong", {}, "A claim"), ": a comparison from a paper or a wiki, with its source, for someone to prove."),
       el("p", {}, el("strong", {}, "Better text"), ": history, dates and sources, by editing a docstring.")),
     sheet("Why you can trust it",
-      el("p", {}, "A proof checker decides what counts, not a person. A proof with ", el("code", {}, "sorry"), " or an extra axiom is never shown as proved."),
+      el("p", {}, "A proof checker decides what counts, not a person. It runs on every pull request. A proof with ", el("code", {}, "sorry"), " or an extra axiom is never shown as proved."),
       el("p", {}, "You do not have to take this site's word for it: clone the library and run the same check."),
       el("a", { class: "more", href: "#/contribute" }, "How to contribute and verify →")));
 
@@ -691,12 +723,13 @@ function homePage() {
         sec(no(), "The map of what is known", "Every pair of numbers, read from the row to the column. A solid cell is a theorem. The dotted ones are open: that is where the work is."),
         matrixView([...M.classes].reverse())],
       sec(no(), "Where to start", counts.open > 6 ? "Each line is one theorem that nobody has proved here yet. The open pairs listed first are the ones whose proof would settle the most other pairs." : "Each line is one theorem that nobody has proved here yet."),
-      start,
+      start, wantedLine,
       sec(no(), "The numbers", featured.length < g.heads.length
         ? `Each one is a definition in Lean with a page of its own: what it is, where it comes from, and everything proved about it. These are the ${fmt(featured.length)} with the most theorems.`
         : "Each one is a definition in Lean with a page of its own: what it is, where it comes from, and everything proved about it."),
       el("div", { class: "grid" }, featured.map(numberCard)),
       featured.length < g.heads.length ? el("a", { class: "more", href: "#/numbers" }, `All ${fmt(g.heads.length)} numbers →`) : null,
+      latestSheet ? [sec(no(), "Who proved what", "Every theorem carries the GitHub account that sent it, and the agent and model that wrote it when the pull request says so. The next line can be yours."), latestSheet] : null,
       sec(no(), "Take part", "Everything on this site comes from one Lean library. You change the site by changing the library."),
       how],
   };
@@ -844,6 +877,7 @@ function numberPage(key) {
   side.push(sheet("Details", el("dl", { class: "facts" },
     el("dt", {}, "Lean name"), el("dd", {}, el("code", {}, h.decl)),
     el("dt", {}, "Kind"), el("dd", {}, isFn ? "Function ℕ → ℕ∞" : "Number in ℕ∞"),
+    creditFacts(h.decl, "Defined by"),
     el("dt", {}, "Source"), el("dd", {}, el("a", { href: fileUrl(h), rel: "noopener" }, `${h.file}:${h.line}`)),
     M.familyOf.has(h.module) ? [el("dt", {}, "Family"), el("dd", {}, el("a", { href: `#/numbers/${enc(M.familyOf.get(h.module).key)}` }, nm(M.familyOf.get(h.module).title)))] : null,
     !isFn ? [el("dt", {}, "Place"), el("dd", {}, placeOf(h))] : null,
@@ -864,6 +898,34 @@ function numberPage(key) {
 // What is left to prove. The open pairs grow with the square of the numbers, so they are not the
 // unit of work in a large register: the claims are, and the numbers that have no fixed place on
 // the scale. The pairs are ranked, and those of one number can be listed.
+const NEEDS = {
+  library: ["Ready to define", "The library already has the notation it takes."],
+  notation: ["New notation", "It takes a notation or a recursive definition that the library does not have yet."],
+  theory: ["Needs a theorem", "It is well defined only by a theorem that has to be proved or assumed first."],
+  semantics: ["Needs a formal model", "It takes a formal model of machines or of a language."],
+};
+// The numbers that have no definition yet, from wanted.json.
+function wantedSection() {
+  const all = M.wanted;
+  if (!all.length) return null;
+  const out = el("div");
+  const row = (w) => el("tr", {},
+    el("td", { class: "stmt" }, nm(w.title), w.kind === "fn" ? el("span", { class: "tag kind" }, "Function") : null, el("div", { class: "blurb full" }, doc(w.about))),
+    el("td", {}, el("span", { class: "st " + (w.needs === "library" ? "proved" : "claimed"), title: (NEEDS[w.needs] || [])[1] }, (NEEDS[w.needs] || [w.needs])[0])),
+    el("td", {}, el("code", {}, w.name)),
+    el("td", {}, w.url ? el("a", { href: w.url, rel: "noopener" }, w.source) : w.source));
+  const draw = (list) => out.replaceChildren(...table(["Number", "What it takes", "Lean name", "Source"], list, row, 30));
+  const kinds = [{ label: `All (${fmt(all.length)})`, list: all }, ...Object.keys(NEEDS).map((k) => ({ label: NEEDS[k][0], list: all.filter((w) => w.needs === k) })).filter((k) => k.list.length)];
+  draw(all);
+  return [
+    el("div", { id: "open-wanted" }, sec("", `Numbers waiting for a definition (${fmt(all.length)})`, "The literature names these, and the library does not define them yet. A definition is one pull request; a person reads it against its source before it is merged, because Lean cannot judge that part.")),
+    el("div", { class: "sheet open", style: "margin-bottom:20px" }, tag("With an agent"),
+      el("p", {}, "Name the number you want, or let the agent take one that is ready to define."),
+      cmdLine(`Read ${JOIN} and define one of the wanted numbers.`)),
+    kinds.length > 2 ? el("div", { class: "controls" }, choice("What it takes", kinds, (k) => draw(k.list))) : null,
+    sheet(null, out)];
+}
+
 function openPage(withId) {
   const { counts, claimedTasks, floating } = M;
   const top = M.topOpen(300);
@@ -893,11 +955,12 @@ function openPage(withId) {
   return {
     title: "Open comparisons · Googology", nav: "open",
     nodes: [
-      pageHead(null, "Open comparisons", "What no proof settles yet. Each line is a theorem waiting for its first proof."),
+      pageHead(null, "Open comparisons", M.wanted.length ? "What no proof settles yet, and the numbers nobody has defined yet. Each line is one pull request waiting to be written." : "What no proof settles yet. Each line is a theorem waiting for its first proof."),
       el("nav", { class: "figures", "aria-label": "What is open" },
-        figure(claimedTasks.length, claimedTasks.length === 1 ? "claim waiting for a proof" : "claims waiting for a proof", "#open-claims"),
-        figure(floating.length, floating.length === 1 ? "number with no fixed place" : "numbers with no fixed place", "#open-places"),
-        figure(counts.open, counts.open === 1 ? "pair nobody has compared" : "pairs nobody has compared", "#open-pairs")),
+        figure(claimedTasks.length, claimedTasks.length === 1 ? "claim waiting for a proof" : "claims waiting for a proof", "#/open/claims"),
+        figure(floating.length, floating.length === 1 ? "number with no fixed place" : "numbers with no fixed place", "#/open/places"),
+        figure(counts.open, counts.open === 1 ? "pair nobody has compared" : "pairs nobody has compared", "#/open/pairs"),
+        M.wanted.length ? figure(M.wanted.length, M.wanted.length === 1 ? "number waiting for a definition" : "numbers waiting for a definition", "#/open/wanted") : null),
       el("div", { class: "sheet open", style: "margin-bottom:8px" }, tag("With an agent"),
         el("p", {}, "This line is enough to start. The agent picks one of the comparisons below, proves it and prepares the pull request."),
         cmdLine(`Read ${JOIN} and follow it.`)),
@@ -912,7 +975,8 @@ function openPage(withId) {
         ? `No proof and no recorded claim. Listed are the ${fmt(top.length)} whose proof would settle the most other pairs. For the pairs of one number, choose it here.`
         : "No proof and no recorded claim. Finding out which one is bigger is part of the task.")),
       ranked && !C0 ? [el("div", { class: "controls" }, pick.node), one] : null,
-      top.length ? sheet(null, pagedTasks(top)) : el("p", { class: "empty" }, "Every pair is settled.")],
+      top.length ? sheet(null, pagedTasks(top)) : el("p", { class: "empty" }, "Every pair is settled."),
+      wantedSection()],
   };
 }
 
@@ -1080,6 +1144,7 @@ function theoremPage(key) {
     sheet("Details", el("dl", { class: "facts" },
       el("dt", {}, "Status"), el("dd", {}, status(e.status)),
       el("dt", {}, "Lean name"), el("dd", {}, el("code", {}, e.decl)),
+      creditFacts(e.decl, "Proved by"),
       el("dt", {}, "Source file"), el("dd", {}, el("a", { href: fileUrl(e), rel: "noopener" }, `${e.file}:${e.line}`)),
       el("dt", {}, "Axioms"), el("dd", {}, e.axioms.length ? e.axioms.map((a, i) => [i ? ", " : null, el("code", {}, a)]) : "none"),
       e.source ? [el("dt", {}, "Stated by"), el("dd", {}, e.source)] : null,
@@ -1088,11 +1153,64 @@ function theoremPage(key) {
   return {
     title: `${edgeText(e)} · Googology`, nav: "theorems",
     nodes: [
-      pageHead([el("a", { href: "#/theorems" }, "Theorems"), short(e.decl)], nm(edgeText(e)), null, [status(e.status)]),
+      pageHead([el("a", { href: "#/theorems" }, "Theorems"), short(e.decl)], nm(edgeText(e)), null,
+        [status(e.status), isProved && creditOf(e.decl) ? el("span", { class: "by" }, "Proved by ", personLink(creditOf(e.decl).by), toolOf(creditOf(e.decl)) ? ` with ${toolOf(creditOf(e.decl))}` : "", `, ${day(creditOf(e.decl).date)}`) : null]),
       isProved
         ? el("div", { class: "banner" }, el("strong", {}, "Checked by Lean. "), "The proof below compiles from the definitions with no ", el("code", {}, "sorry"), " and only the standard axioms.")
         : el("div", { class: "banner claimed" }, el("strong", {}, "Not proved here. "), "This is a statement from the literature, kept with its source. ", task ? el("a", { href: task.href }, "Prove it →") : null),
       el("div", { class: "detail" }, el("div", { class: "col" }, main), el("div", { class: "col side" }, side))],
+  };
+}
+
+// Who has contributed. The counts are counts of declarations in the library: there are no points.
+function peoplePage() {
+  const people = M.credits.people;
+  const row = (p) => el("tr", {},
+    el("td", { class: "stmt" }, el("a", { href: personHref(p.login) }, "@" + p.login)),
+    el("td", { class: "fig" }, fmt(p.theorems)), el("td", { class: "fig" }, fmt(p.numbers)), el("td", { class: "fig" }, fmt(p.claims)),
+    el("td", {}, p.last ? day(p.last) : ""));
+  return {
+    title: "People · Googology", nav: "people",
+    nodes: [
+      pageHead(null, "People", people.length
+        ? `${count(people.length, "person", "people")} so far. Every definition and every theorem carries the GitHub account that sent it.`
+        : "Every definition and every theorem carries the GitHub account that sent it."),
+      people.length ? sheet(null, table(["Contributor", "Theorems proved", "Numbers defined", "Claims recorded", "Last contribution"], people, row, 50)) : el("p", { class: "empty" }, "The record of who added what has not been built for this copy of the site."),
+      el("div", { class: "cols", style: "margin-top:20px" },
+        el("section", { class: "sheet open" }, tag("Your line goes here"),
+          el("h3", {}, people.length === 1 ? "Be the second name on this page." : "Add your name to this page."),
+          el("p", {}, "Paste this into an agent that can run a shell. When its pull request is merged, the theorem is listed under your GitHub account."),
+          cmdLine(`Read ${JOIN} and follow it.`)),
+        sheet("How credit works",
+          el("p", {}, "A definition or a theorem is credited to the GitHub account that wrote the commit in which it first appears. A claim that is proved later keeps both names: who recorded it and who proved it."),
+          el("p", {}, "The agent and the model are taken from the ", el("code", {}, "Agent:"), " and ", el("code", {}, "Model:"), " lines of the pull request."),
+          el("p", {}, "There are no points. The figures are counts of what is in the library, and anyone can recount them from the git history.")))],
+  };
+}
+
+function personPage(login) {
+  const p = M.credits.people.find((x) => x.login.toLowerCase() === String(login).toLowerCase());
+  if (!p) return notFound(`Nobody called “${login}” has a definition or a theorem here yet.`);
+  const mine = M.byPerson.get(p.login);
+  const parts = [p.theorems ? count(p.theorems, "theorem") + " proved" : null, p.numbers ? count(p.numbers, "number") + " defined" : null, p.claims ? count(p.claims, "claim") + " recorded" : null].filter(Boolean);
+  const said = parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1] : parts[0] || "nothing yet";
+  const url = `${location.origin}/${personHref(p.login)}`;
+  const post = `${p.theorems ? `${count(p.theorems, "comparison")} of large numbers proved in Lean` : `${count(p.numbers, "large number")} defined in Lean`} on Googology, checked by a proof checker and not by a person. ${url}`;
+  const tools = [...new Set([...mine.theorems, ...mine.numbers.map((h) => ({ decl: h.decl }))].map((x) => toolOf(creditOf(x.decl) || {})).filter(Boolean))];
+  return {
+    title: `@${p.login} · Googology`, nav: "people",
+    nodes: [
+      pageHead([el("a", { href: "#/people" }, "People"), "Contributor"], "@" + p.login, `${said[0].toUpperCase()}${said.slice(1)}${p.first ? `, since ${day(p.first)}` : ""}.`,
+        [el("a", { href: `https://github.com/${enc(p.login)}`, rel: "noopener" }, "GitHub profile"), tools.length ? el("span", { class: "by" }, "With " + tools.slice(0, 3).join(", ")) : null]),
+      el("div", { class: "detail" },
+        el("div", { class: "col" },
+          sheet(`Theorems proved (${fmt(mine.theorems.length)})`, mine.theorems.length ? edgeTable(mine.theorems) : el("p", { class: "empty" }, "None yet.")),
+          mine.numbers.length ? sheet(`Numbers defined (${fmt(mine.numbers.length)})`, table(["Number", "Where it stands", "Theorems", "Open"], mine.numbers, numberRow, 30)) : null,
+          mine.claims.length ? sheet(`Claims recorded (${fmt(mine.claims.length)})`, edgeTable(mine.claims)) : null),
+        el("div", { class: "col side" },
+          sheet("Share", el("p", {}, post), el("div", { class: "actions", style: "margin-top:12px" }, Object.assign(copyButton(post, "Copy"), { className: "btn small" }),
+            el("a", { class: "btn ghost small", href: `https://x.com/intent/post?text=${encodeURIComponent(post)}`, rel: "noopener" }, "Post on X"))),
+          sheet("Verify it", el("p", {}, "These counts are read from the git history of the library. Clone it and recount: ", el("code", {}, "node scripts/credits.mjs"), "."))))],
   };
 }
 
@@ -1118,7 +1236,7 @@ function contributePage() {
           el("p", {}, "Take one from ", el("a", { href: "#/open" }, "Open comparisons"), ". Write the theorem, tag it, and put it in a file under ", c("Googology/Catalog"), "."),
           codeBlock("@[googol_edge]\ntheorem googol_lt_googolplex : googol < googolplex :=\n  Nat.cast_lt.mpr (lt_ten_pow_self (10 ^ 100))")),
         sheet("A number", el("h3", {}, "Define it, and say where it comes from."),
-          el("p", {}, "A node is a definition of type ", c("Num"), " (a number in ", c("ℕ∞"), ") or ", c("Fn"), " (a function ", c("ℕ → ℕ∞"), "). Its docstring becomes the text of its page, so say what it is, who defined it and where."),
+          el("p", {}, M.wanted.length ? ["Take one from the ", el("a", { href: "#/open/wanted" }, "numbers waiting for a definition"), ", or bring your own. "] : null, "A node is a definition of type ", c("Num"), " (a number in ", c("ℕ∞"), ") or ", c("Fn"), " (a function ", c("ℕ → ℕ∞"), "). Its docstring becomes the text of its page, so say what it is, who defined it and where."),
           codeBlock("/-- `10 ^ 100`: a one followed by a hundred zeros. ... -/\n@[googol_node \"Googol\"]\nnoncomputable def googol : Num := ((10 ^ 100 : ℕ) : ℕ∞)")),
         sheet("A claim", el("h3", {}, "Record what a source says."),
           el("p", {}, "A comparison stated in a paper or a wiki, and not proved here, goes under ", c("Googology/Claims"), " with ", c("sorry"), " and its source. It is shown as a claim, never as proved, and it becomes a task for the next person."),
@@ -1132,12 +1250,13 @@ function contributePage() {
         el("li", {}, el("strong", {}, "The proof is complete. "), "No ", c("sorry"), ", and no axioms beyond ", c("propext"), ", ", c("Classical.choice"), " and ", c("Quot.sound"), ". That rules out ", c("native_decide"), "."),
         el("li", {}, el("strong", {}, "A claim names its source. "), "A statement without a proof and without a source is refused."),
         el("li", {}, el("strong", {}, "Nothing contradicts. "), "If the edges ever imply that a number is smaller than itself, the check fails."),
-        el("li", {}, el("strong", {}, "One command checks all of it. "), c("./scripts/check.sh"), " builds the library and applies these rules. Run it before you send anything."))),
+        el("li", {}, el("strong", {}, "One command checks all of it. "), c("./scripts/check.sh"), " builds the library and applies these rules. Run it before you send anything. The same script runs on every pull request, and its result is public on the pull request."))),
 
       sec("03", "Verify it yourself", "You do not have to trust this site. The definitions, the proofs and the checker are in the repository, and the pages are drawn from the file the checker writes."),
       codeBlock(`git clone ${REPO}\ncd googology\nlake exe cache get\n./scripts/check.sh        # rebuilds every proof and applies the rules\n./scripts/build-site.sh   # writes site/graph.json, the data behind these pages`, { lang: "shell" }),
 
-      sec("04", "Credit", "A theorem stays under the name of whoever proved it: the author of the pull request is in the git history of the file, next to the proof.")],
+      sec("04", "Credit", "A theorem stays under the name of whoever proved it. The site reads the git history and lists every definition and theorem under the GitHub account that sent it, with the agent and model named in the pull request."),
+      el("a", { class: "btn ghost", href: "#/people" }, "See who has contributed")],
   };
 }
 
@@ -1156,6 +1275,8 @@ function setupSearch() {
   const index = () => {
     items = [];
     for (const h of M.g.heads) items.push({ type: h.kind === "fn" ? "Function" : "Number", title: h.title, sub: short(h.decl), href: headHref(h.decl), hay: fold(`${h.title} ${h.decl} ${plain(h.doc)}`) });
+    for (const p of M.credits.people) items.push({ type: "Person", title: "@" + p.login, sub: count(p.theorems, "theorem"), href: personHref(p.login), hay: fold(p.login) });
+    for (const w of M.wanted) items.push({ type: "Wanted", title: w.title, sub: "no definition yet", href: "#/open/wanted", hay: fold(`${w.title} ${w.name} ${w.about}`) });
     for (const f of M.families) items.push({ type: "Family", title: f.title, sub: f.key, href: `#/numbers/${enc(f.key)}`, hay: fold(`${f.title} ${f.module} ${plain(f.about)}`) });
     for (const t of [...M.claimedTasks, ...M.topOpen(200)]) { const title = `${M.name(t.A)} ${relSym(t)} ${M.name(t.B)}`; items.push({ type: "Open", title, sub: t.kind === "claimed" ? "claimed" : "not compared", href: t.href, hay: fold(title + " open vs") }); }
     for (const e of M.g.edges) items.push({ type: e.status === "proved" ? "Theorem" : "Claim", title: edgeText(e), sub: short(e.decl), href: theoremHref(e.decl), hay: fold(`${edgeText(e)} ${e.decl} ${plain(e.doc)}`) });
@@ -1213,6 +1334,9 @@ function route() {
   else if (page === "n" && a) view = numberPage(a);
   else if (page === "scale" || page === "map" || page === "ladder") view = page === "scale" ? scalePage(a, b) : scalePage();
   else if (page === "open" && a === "with" && b) view = openPage(b);
+  else if (page === "open" && !b && ["claims", "places", "pairs", "wanted"].includes(a)) view = { ...openPage(), anchor: "open-" + a };
+  else if (page === "people") view = peoplePage();
+  else if (page === "a" && a) view = personPage(a);
   else if ((page === "pair" || page === "open") && a && b) view = pairPage(a, b);
   else if (page === "open") view = openPage();
   else if (page === "theorems") view = theoremsPage();
@@ -1226,7 +1350,8 @@ function route() {
       else link.removeAttribute("aria-current");
     }
     document.getElementById("app").replaceChildren(...view.nodes.flat(Infinity).filter(Boolean));
-    window.scrollTo(0, 0);
+    const at = view.anchor && document.getElementById(view.anchor);
+    if (at) at.scrollIntoView(); else window.scrollTo(0, 0);
   };
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // A transition that a quicker one replaces is dropped, which is not an error.
@@ -1240,11 +1365,29 @@ function route() {
 const asked = new URLSearchParams(location.search).get("graph");
 const GRAPH = asked && /^[\w-]+\.json$/.test(asked) ? asked : "graph.json";
 
+// Who added what (credits.json) and the numbers waiting for a definition (wanted.json) belong to
+// the real graph. The site works without either.
+const extra = (file) => (GRAPH === "graph.json" ? fetch(file).then((r) => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null));
+
 setupTheme();
-fetch(GRAPH)
-  .then((r) => { if (!r.ok) throw new Error(`${GRAPH} could not be read (${r.status})`); return r.json(); })
-  .then((g) => {
+Promise.all([
+  fetch(GRAPH).then((r) => { if (!r.ok) throw new Error(`${GRAPH} could not be read (${r.status})`); return r.json(); }),
+  extra("credits.json"), extra("wanted.json")])
+  .then(([g, credits, wanted]) => {
     M = buildModel(g);
+    M.credits = { people: (credits && credits.people) || [], decls: (credits && credits.decls) || {} };
+    const defined = new Set(g.heads.map((h) => short(h.decl)));
+    M.wanted = ((wanted && wanted.wanted) || []).filter((w) => !defined.has(w.name));
+    M.byPerson = new Map(M.credits.people.map((p) => [p.login, { theorems: [], numbers: [], claims: [] }]));
+    const give = (login, field, x) => { const b = M.byPerson.get(login); if (b) b[field].push(x); };
+    for (const h of g.heads) { const c = M.credits.decls[h.decl]; if (c) give(c.by, "numbers", h); }
+    for (const e of g.edges) {
+      const c = M.credits.decls[e.decl];
+      if (!c) continue;
+      give(c.by, c.role === "proved" ? "theorems" : "claims", e);
+      if (c.recorded) give(c.recorded.by, "claims", e);
+    }
+    M.latest = g.edges.filter((e) => e.status === "proved" && M.credits.decls[e.decl]).map((e) => ({ e, c: M.credits.decls[e.decl] })).sort((x, y) => (x.c.date < y.c.date ? 1 : x.c.date > y.c.date ? -1 : 0));
     M.headShort = new Map(g.heads.map((h) => [short(h.decl), h]));
     M.edgeShort = new Map(g.edges.map((e) => [short(e.decl), e]));
     M.chainPos = new Map(M.chain.map((C, i) => [C, i]));

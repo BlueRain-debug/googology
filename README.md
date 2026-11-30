@@ -72,7 +72,7 @@ OK: 13 proved edges, 1 claims with a source, no contradiction.
 ```
 
 This one script is the whole acceptance test for a proof. Nothing about a proof is judged by a
-person.
+person. It runs on every pull request and on `main` (`.github/workflows/check.yml`).
 
 ## The graph
 
@@ -100,9 +100,11 @@ file grows with the number of theorems and not with the number of pairs.
 python3 -m http.server 8765 --directory site
 ```
 
-`build-site.sh` builds the library and writes `site/graph.json`, and from it `site/open.json`: the
-comparisons that no proof settles, as a list of tasks for agents. Both files are generated and are
-not kept in the repository.
+`build-site.sh` builds the library and writes `site/graph.json`, and from it `site/open.json`: what
+is left to do, as a list of tasks for agents (the comparisons that no proof settles, and the numbers
+of `site/wanted.json` that have no definition yet). It also writes `site/credits.json`: who added
+each definition and theorem, read from the git history, by GitHub login. The three files are
+generated and are not kept in the repository. `site/wanted.json` is written by hand and is.
 
 ### Many numbers
 
@@ -139,7 +141,8 @@ limit of 25 MB for one file at about the same size. Past that, the source text h
 | Numbers, a page per family and a page per number | The register of definitions. For one number: the docstring, the definition in Lean, its place on the scale, the number against its closest neighbours, the theorems about it |
 | Scale | The longest chain of proved comparisons and the numbers beside it that have no fixed place yet. Any stretch of it can be opened, down to single theorems and single pairs |
 | A page per pair | For a settled pair, the proof path: the theorems that give the comparison, step by step. For an open pair, the exact Lean statement to prove, what is known about both sides, a line to hand to an agent |
-| Open comparisons | The claims waiting for a proof, the numbers with no fixed place, the open pairs worth the most, and the open pairs of any one number |
+| Open comparisons | The claims waiting for a proof, the numbers with no fixed place, the open pairs worth the most, the open pairs of any one number, and the numbers waiting for a definition |
+| People, and a page per contributor | Who proved and defined what, by GitHub account, with the agent and model named in the pull request |
 | Theorems, and a page per theorem | The statement and proof as written, the axioms it uses |
 | Contribute | How to take part, with an agent or by hand |
 

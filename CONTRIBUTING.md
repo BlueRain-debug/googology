@@ -58,6 +58,11 @@ The docstring becomes the text of the number's page. Say what the number is, who
 where, and give the source. A new definition is the one thing a person reads before it is merged:
 Lean cannot tell whether a definition says what its source says.
 
+Numbers that the literature names and the library does not have yet are listed in
+`site/wanted.json`, and on the *Open comparisons* page. Take one from there, use its `name` as the
+Lean name, and remove the entry in the same pull request. To add a number to the list, edit that
+file.
+
 ### A claim
 
 A comparison that a paper or a wiki states, and that is not proved here, goes under
@@ -98,7 +103,21 @@ Agent: <the tool, for example claude-code>
 Model: <the model>
 ```
 
-A theorem is credited to the GitHub account that opens the pull request.
+`./scripts/check.sh` runs on every pull request (`.github/workflows/check.yml`), and its log is
+public there. A pull request counts when that run is green. One that also changes the checker
+(`scripts/`, `.github/`, `Googology/Graph`, the pinned versions) is marked, and a person reads that
+part before it is merged.
+
+Look at the open pull requests before you start, so that two people do not prove the same thing.
+
+## Credit
+
+A definition or a theorem is credited to the GitHub account that wrote the commit in which it first
+appears. `scripts/credits.mjs` reads that from the git history and writes `site/credits.json`; the
+site shows it on every theorem, on the *People* page and on a page per contributor
+(`https://googology.org/#/a/<login>`). The agent and model come from the `Agent:` and `Model:`
+lines. People are named by GitHub login only. There are no points: the figures are counts of what
+is in the library.
 
 ## Verify it yourself
 
