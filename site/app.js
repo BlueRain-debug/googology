@@ -69,9 +69,10 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
       if (m[1]) out.push(el("span", { class: "arr" }, [...m[1].replace(/ /g, "")].map((ch) => (ch === "↑" ? el("i", {}, ch) : ch))));
       else if (m[2]) out.push(el("sub", {}, m[2].replace(/[{}]/g, "")));
       else {
-        const d = m[3], groups = [];
-        for (let i = d.length; i > 0; i -= 3) groups.unshift(d.slice(Math.max(0, i - 3), i));
-        out.push(el("span", { class: "dg" }, groups.map((x) => el("span", {}, x))));
+        const d = m[3], first = d.length % 3 || 3;
+        const groups = [d.slice(0, first)];
+        for (let i = first; i < d.length; i += 3) groups.push(d.slice(i, i + 3));
+        out.push(el("span", { class: d.length > 18 ? "dg long" : "dg" }, groups.map((x) => el("span", {}, x))));
       }
       last = re.lastIndex;
     }
@@ -949,8 +950,8 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
       nodes: [
         pageHead([el("a", { href: "#/numbers" }, "Numbers"), el("a", { href: headHref(h.decl) }, nm(h.title))], nm(n.title),
           doc(firstSentence(h.doc))),
-        sheet("Definition", el("p", {}, "The value of ", el("a", { href: headHref(h.decl) }, nm(h.title)), " at ", argument, "."),
-          el("code", {}, leanExpr(n)),
+        sheet("Definition", el("p", {}, "The value of ", el("a", { href: headHref(h.decl) }, nm(h.title)), " at ", nm(argument), "."),
+          el("code", { class: "exact-value" }, leanExpr(n)),
           finite ? el("p", {}, el("a", { href: theoremHref(finite.decl) }, status(finite.status,
             finite.status === "proved" ? "Proved finite in Lean" : "Finiteness stated in the literature"))) : null),
         edges.length ? sheet("Theorems and claims about this value", edgeTable(edges)) : null,

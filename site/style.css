@@ -136,6 +136,9 @@ code, kbd { font-family: var(--mono); font-size: 0.86em; }
 }
 .dg { white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
 .dg span + span { margin-left: 0.16em; }
+.dg.long { white-space: normal; }
+.dg.long > span { display: inline-block; }
+.exact-value { overflow-wrap: anywhere; }
 sub { font-size: 0.62em; line-height: 0; vertical-align: -0.28em; font-variant-numeric: lining-nums; }
 
 /* ---------- status ---------- */
