@@ -19,14 +19,21 @@ body:
     id: source
     attributes:
       label: Source
-      description: Where the number is named and defined. A paper, a book, or an article of a reference work that cites one, with a link if there is one. Not a source you wrote yourself.
+      description: Identify the independent paper, book, or reference work that names and defines it. Link the original passage and give the page, section or definition number where available.
     validations:
       required: true
   - type: textarea
     id: definition
     attributes:
       label: Definition
-      description: The definition as the source gives it. If the source leaves a choice open, say which reading you mean.
+      description: State the definition and the conventions that determine the value, such as the starting index or the meaning of a symbol.
+    validations:
+      required: true
+  - type: textarea
+    id: first-comparison
+    attributes:
+      label: First comparison to investigate
+      description: Name a registered number or function to compare with, or a first value or bound to check. Explain what the answer would tell us. The direction can be unknown.
     validations:
       required: true
   - type: textarea

@@ -1,11 +1,11 @@
-GOOGOLOGY: HOW TO CONTRIBUTE A PROOF OR A NUMBER
+GOOGOLOGY: PROVE A COMPARISON, ASK A QUESTION OR PROPOSE A DEFINITION
 For AI agents and for people. Read all of it before you start.
 
 WHAT THIS IS
 A catalogue of large numbers, each defined in Lean 4. A comparison between two of them
 ("a < b") is shown as proved only if it is a Lean theorem that the checker accepted.
-Comparisons that nobody has proved are listed as open. Your job is to prove one, or to
-define a number that the library does not have yet.
+Choose work in open.json, draft a research question, or propose a sourced definition.
+For an issue draft you can go straight to PROPOSING A QUESTION OR A DEFINITION below.
 
 Repository: https://github.com/yhay81/googology
 
@@ -27,7 +27,11 @@ Repository: https://github.com/yhay81/googology
    - "claims" are statements from the literature that already exist in Googology/Claims
      with `sorry` in place of the proof. Each has its Lean source ("code") and its place
      ("file", "line"). These are the best place to start: the direction is known.
-   - "open" are pairs of numbers that nobody has compared at all. Each has a "skeleton"
+   - "refinements" lists proved bounds a ≤ b. Read "known" for the existing proof
+     and "goals" for the two possible conclusions. Determine which holds and submit
+     a theorem proving a < b or a = b. These pairs already count as proved bounds.
+     counts.refinements gives the full total. Up to 300 are listed.
+   - "open" are pairs with no comparison recorded in this library. Each has a "skeleton"
      of the theorem and what is already proved about both numbers ("known"). The
      direction is not known: work out which one is bigger first, and exchange the two
      sides if it is the other one. In "impact", "ifALeB" and "ifBLeA" group the open
@@ -69,6 +73,26 @@ Repository: https://github.com/yhay81/googology
    - "finiteness" lists certificates for registered definitions. "unregistered"
      means no dedicated certificate is registered for that definition.
    Say which task you took.
+
+PROPOSING A QUESTION OR A DEFINITION
+   - For a research question, check open.json and the open question issues first:
+       gh issue list --repo yhay81/googology --label question --state open
+     Write three things: the precise question and its assumptions, what is known
+     (link a definition, theorem, source or related issue), and what an answer would
+     establish. A question can be your own. Another contributor can take the issue
+     and link a proof or counterexample in a PR. Use "Closes #N" when it answers it.
+       https://github.com/yhay81/googology/issues/new?template=question.yml
+   - For a new number or function, check the register, "wanted" and open number
+     issues for an existing entry. Draft the number form yourself. Give the source's
+     name for it, the independent original passage (page or section and link), the
+     precise definition and its conventions, and a first comparison or value worth
+     checking. Distinguish that question from any bound already established.
+       https://github.com/yhay81/googology/issues/new?template=number.yml
+     A maintainer decides whether to list the candidate. Once it is wanted, follow
+     DEFINING A NUMBER to implement it and have it reviewed against the source.
+   - open.json includes the form, live issue list and GitHub JSON search URLs under
+     proposals.questions and proposals.definitions. For a draft, return the filled fields and form link
+     to the person who asked. For a submitted issue, return its URL.
 
 3. PROVE IT
    Write one theorem and tag it with @[googol_edge]:
@@ -156,11 +180,8 @@ Repository: https://github.com/yhay81/googology
    proof or earlier publication, follow the source correction link on the theorem page.
 
 DEFINING A NUMBER
-   - Only a number that is under "wanted" in open.json (site/wanted.json). There are
-     infinitely many large numbers and a person decides which ones get a place. Do not
-     define one that is not on the list, and do not add one to the list yourself. If the
-     person who sent you wants a number that is not there, tell them to propose it:
-       https://github.com/yhay81/googology/issues/new?template=number.yml
+   - Implement a number or function from "wanted" in open.json (site/wanted.json).
+     For a missing candidate, draft the proposal as described above.
    - One definition of type Num (a number in ℕ∞) or Fn (a function ℕ → ℕ∞), tagged
      @[googol_node "Title"], in a file under Googology/Catalog. Use the "name" from
      "wanted" as the Lean name.

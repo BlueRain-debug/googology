@@ -14,6 +14,28 @@ const paths = documentPaths(model);
 const file = (path) => new URL("." + path, output);
 const readPage = (path) => parseHTML(readFileSync(file(path + "index.html"), "utf8")).document;
 
+test("people and agents can find the same refinements and proposal forms", () => {
+  const index = json("open.json"), open = readPage("/open/"), contribute = readPage("/contribute/");
+  const weak = model.refinements();
+  assert.equal(index.counts.refinements, weak.total);
+  assert.equal(index.refinements.length, weak.tasks.length);
+  assert.ok(open.getElementById("open-refinements"));
+  for (const entry of index.refinements) {
+    const a = model.classOf.get(entry.a.id), b = model.classOf.get(entry.b.id);
+    assert.equal(model.pairInfo(a, b).sym, "≤");
+    assert.equal(entry.known.relation, "≤");
+    assert.ok(entry.known.theorems.length);
+    assert.deepEqual(entry.goals, { strict: `${entry.a.lean} < ${entry.b.lean}`, equality: `${entry.a.lean} = ${entry.b.lean}` });
+  }
+  for (const [kind, label] of [["questions", "question"], ["definitions", "number"]]) {
+    const links = index.proposals[kind];
+    for (const page of [open, contribute]) assert.ok(page.querySelector(`a[href="${links.form}"]`));
+    assert.equal(new URL(links.form).searchParams.get("template"), label + ".yml");
+    assert.ok(contribute.querySelector(`a[href="${links.list}"]`));
+    assert.ok(new URL(links.api).searchParams.get("q").includes("is:issue is:open label:" + label));
+  }
+});
+
 test("Void publishes a readable HTML document at every register URL", () => {
   for (const path of paths) {
     const doc = readPage(path);

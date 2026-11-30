@@ -6,6 +6,7 @@
 // shortlist of at most a few hundred tasks; "counts" says how many there are in all.
 import { readFileSync, writeFileSync } from "node:fs";
 import { buildModel } from "../site/model.js";
+import { leanExpr, leanName, proposalLinks, refinementGoals, short } from "../site/register.js";
 import { proofBriefs } from "../site/briefs.js";
 import { sourceReviewStates } from "../site/source-review.js";
 import { researchProjects } from "../site/research.js";
@@ -19,10 +20,7 @@ const M = buildModel(JSON.parse(readFileSync(join(site, "graph.json"), "utf8")))
 const LIMIT = 300;
 const SITE = "https://googology.org/";
 const briefs = proofBriefs(M, SITE);
-const short = (decl) => decl.replace(/^Googology\./, "");
-const lean = (n) => (n.lit != null ? `(${n.title} : ℕ∞)` : n.natArg != null ? `${short(n.head)} ${n.natArg}` : short(n.head));
-const name = (n) => (n.lit != null ? n.title : n.natArg != null ? `${short(n.head)}_${n.natArg}` : short(n.head));
-const side = (C) => ({ id: C[0].id, title: C[0].title, lean: lean(C[0]), equalTo: C.slice(1).map((n) => n.title) });
+const side = (C) => ({ id: C[0].id, title: C[0].title, lean: leanExpr(C[0]), equalTo: C.slice(1).map((n) => n.title) });
 
 // Each claim links to its exact Lean statement, including stronger claims about a
 // pair already known to be weakly ordered.
@@ -47,7 +45,7 @@ const open = M.topOpen(LIMIT).map((t) => {
     brief: briefs.pair(t.A, t.B),
     impact: { ifALeB: impact(t.forward), ifBLeA: impact(t.reverse) },
     // The direction is not known. Prove this, or the same with the two sides exchanged.
-    skeleton: `@[googol_edge]\ntheorem ${name(a)}_lt_${name(b)} : ${lean(a)} < ${lean(b)} := by\n  sorry`,
+    skeleton: `@[googol_edge]\ntheorem ${leanName(a)}_lt_${leanName(b)} : ${leanExpr(a)} < ${leanExpr(b)} := by\n  sorry`,
     known: {
       [a.title]: M.knownBounds(t.A, 5, SITE),
       [b.title]: M.knownBounds(t.B, 5, SITE),
@@ -55,6 +53,14 @@ const open = M.topOpen(LIMIT).map((t) => {
     page: SITE + t.href,
   };
 });
+
+const weakBounds = M.refinements();
+const refinements = weakBounds.tasks.map(({ A, B, href }) => ({
+  a: side(A), b: side(B),
+  known: M.bound(A, B, SITE),
+  goals: refinementGoals(A[0], B[0]),
+  page: SITE + href,
+}));
 
 // Functions that no theorem compares, the ones with the most values in the register first, and
 // functions that are not proved to be increasing. A comparison of two functions settles a pair of
@@ -93,11 +99,13 @@ const wanted = listed.filter((w) => !defined.has(w.name));
 
 const out = {
   revision: M.g.revision || null,
-  about: "What is left to do on https://googology.org: comparisons of large numbers and of functions that no Lean proof settles yet, and numbers that have no Lean definition yet. Read https://googology.org/join.txt for how to do one. A proof about numbers that are already in the register is judged by the checker alone. A new number is read by a person, and only the numbers under \"wanted\" are accepted.",
-  counts: { numbers: M.classes.length, pairs: M.counts.pairs, proved: M.counts.proved, claimed: M.counts.claimed, open: M.counts.open, wanted: wanted.length },
+  about: "Open work in the Googology Lean library. For a proved weak bound, either a strict inequality or an equality answers the refinement. The proved pair count includes these bounds. The proposals links lead to open GitHub issues and draft forms. Read https://googology.org/join.txt for how to contribute.",
+  counts: { numbers: M.classes.length, pairs: M.counts.pairs, proved: M.counts.proved, claimed: M.counts.claimed, open: M.counts.open, refinements: weakBounds.total, wanted: wanted.length },
   claims,
   open,
   openListed: open.length,
+  refinements,
+  proposals: proposalLinks,
   workedExamples: briefs.worked(),
   functions,
   research,

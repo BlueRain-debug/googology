@@ -7,7 +7,23 @@ import { sourceReviewStates } from "./source-review.js";
 import { authorsOf } from "./standings.js";
 
 export const REPO = "https://github.com/yhay81/googology";
+function issuesFor(label) {
+  const filter = `is:issue is:open label:${label}`;
+  return {
+    form: `${REPO}/issues/new?template=${label}.yml`,
+    list: REPO + "/issues?" + new URLSearchParams({ q: filter }),
+    api: "https://api.github.com/search/issues?" + new URLSearchParams({ q: "repo:yhay81/googology " + filter }),
+  };
+}
+export const proposalLinks = { questions: issuesFor("question"), definitions: issuesFor("number") };
 export const short = (decl) => String(decl).replace(/^Googology\./, "");
+export const leanExpr = (n) => n.lit != null ? `(${n.title} : ℕ∞)` : n.natArg != null ? `${short(n.head)} ${n.natArg}` : short(n.head);
+export const leanName = (n) => n.lit != null ? n.title : n.natArg != null ? `${short(n.head)}_${n.natArg}` : short(n.head);
+
+export function refinementGoals(lo, hi) {
+  const a = leanExpr(lo), b = leanExpr(hi);
+  return { strict: `${a} < ${b}`, equality: `${a} = ${b}` };
+}
 
 export function buildRegister(g, credits, wanted, sourceReviews, handoffs, papers) {
   const M = buildModel(g);

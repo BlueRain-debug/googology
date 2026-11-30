@@ -1,0 +1,26 @@
+name: Propose a research question
+description: Give another contributor a question about a definition, bound, or reusable lemma.
+title: "Question: "
+labels: ["question"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: What would you like to determine?
+      description: Name the objects and assumptions. A question can ask which relation holds or whether a conjecture has a counterexample.
+    validations:
+      required: true
+  - type: textarea
+    id: known
+    attributes:
+      label: What is already known?
+      description: Link the relevant definition, comparison, source or earlier attempt. Say where the evidence ends.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: What would an answer establish?
+      description: Identify a comparison, definition or further question that could use the result.
+    validations:
+      required: true

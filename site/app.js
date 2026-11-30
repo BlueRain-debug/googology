@@ -1,6 +1,6 @@
 import { createPaperPages } from "./paper-pages.js";
 import * as researchHandoffs from "./handoffs.js";
-import { REPO, short } from "./register.js";
+import { REPO, leanExpr, leanName, proposalLinks, refinementGoals, short } from "./register.js";
 import { createCreditPages, monthUTC } from "./credit-pages.js";
 import { authorsOf, proofStandings } from "./standings.js";
 
@@ -8,6 +8,7 @@ import { authorsOf, proofStandings } from "./standings.js";
 // The Void renderer and the browser draw the same pages from the checked graph.
 export function createViews({ document, model: M, origin, href, navigate = (url) => document.location.assign(url) }) {
   const JOIN = origin + "/join.txt";
+  const definitionPrompt = `Read ${JOIN} and draft a proposal for a number or function. Include its source passage, definition and first comparison to investigate.`;
 
   // ---------- small helpers ----------
 
@@ -133,8 +134,6 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
   const theoremHref = (decl) => `#/t/${enc(short(decl))}`;
   const nodeHref = (n) => n.natArg == null ? headHref(n.head) : headHref(n.head) + "/" + enc(n.id.slice(n.head.length + 1));
   const nodeLink = (n, text) => (n && n.head ? el("a", { href: nodeHref(n) }, nm(text || n.title)) : el("span", {}, nm(text || (n ? n.title : ""))));
-  const leanExpr = (n) => (n.lit != null ? `(${n.title} : ℕ∞)` : n.natArg != null ? `${short(n.head)} ${n.natArg}` : short(n.head));
-  const leanName = (n) => (n.lit != null ? n.title : n.natArg != null ? `${short(n.head)}_${n.natArg}` : short(n.head));
   const theoremsIn = (steps) => [...new Set(steps.filter((s) => s.decl).map((s) => s.decl))];
   const terms = (text) => M.fold(text).split(/\s+/).filter(Boolean);
 
@@ -256,15 +255,19 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
       examples.length ? el("p", { class: "fine" }, "Including ", examples.flatMap((link, i) => i ? [", ", link] : [link]), ".") : null);
   }
   function taskItem(t) {
+    const refinement = t.kind === "refinement";
     return el("li", {}, el("a", { href: t.href },
-      el("span", { class: "pair" }, nm(t.edge ? T(t.edge.lhs) : M.name(t.A)), sym(relSym(t)), nm(t.edge ? T(t.edge.rhs) : M.name(t.B))),
-      status(t.kind, t.kind === "claimed" ? "Claimed" : "Not compared"),
-      el("span", { class: "go" }, "Prove it →")),
+      el("span", { class: "pair" }, nm(t.edge ? T(t.edge.lhs) : M.name(t.A)), sym(refinement ? "≤" : relSym(t)), nm(t.edge ? T(t.edge.rhs) : M.name(t.B))),
+      refinement ? status("proved", "Bound proved") : status(t.kind, t.kind === "claimed" ? "Claimed" : "Not compared"),
+      el("span", { class: "go" }, refinement ? "Strict or equal? →" : "Prove it →")),
       t.kind === "open" && Math.max(t.forward.count, t.reverse.count) > 1
         ? el("details", { class: "task-impact" }, el("summary", {}, "Comparisons this proof could settle"),
             boundConsequences(t.A, t.B, t.forward), boundConsequences(t.B, t.A, t.reverse)) : null);
   }
   const taskList = (ts) => el("ul", { class: "rows" }, ts.map(taskItem));
+  const questionActions = () => el("div", { class: "actions" },
+    el("a", { class: "btn ghost small", href: proposalLinks.questions.list }, "Browse proposed questions"),
+    el("a", { class: "btn small", href: proposalLinks.questions.form }, "Propose a question"));
   function pagedTasks(ts, step = 25) {
     const { box, foot } = paged(ts, taskItem, { step, into: el("ul", { class: "rows" }) });
     return [box, foot];
@@ -351,7 +354,7 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
     const big = el("div", { class: "big" }, nm(M.name(A)), sym(info.sym), nm(M.name(B)));
     if (info.state === "same") return el("div", { class: "verdict" }, big, el("p", {}, "That is one and the same number. Pick two different ones."));
     if (info.state === "open") {
-      return el("div", { class: "verdict open" }, big, status("open", "Open: nobody has compared these two"),
+      return el("div", { class: "verdict open" }, big, status("open", "No comparison recorded here"),
         el("p", {}, "No proof and no recorded claim says which one is bigger. The first proof that Lean accepts settles it."),
         el("div", { class: "go" }, el("a", { class: "btn signal", href: M.pairHref(A, B) }, "Prove it →")));
     }
@@ -411,7 +414,7 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
       el("div", { class: "head" }, tag("Comparator"), tag(`${fmt(M.pairCount)} pairs`)),
       el("div", { class: "picks" }, a.node, el("span", { class: "vs" }, "against"), b.node),
       el("div", { class: "quick" },
-        M.counts.open + M.counts.claimed > 0 ? quick("Show one nobody has proved", nextOpen) : null,
+        M.counts.open + M.counts.claimed > 0 ? quick("Show one awaiting proof here", nextOpen) : null,
         M.chain.length > 1 ? quick(isBig() ? "Show a long proof" : "Show the longest proof", () => { long = long || longest(); if (long) set(long.A, long.B); }) : null,
         quick("Swap", () => set(b.get(), a.get()))),
       out);
@@ -705,7 +708,7 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
     const proved = g.edges.filter((e) => e.status === "proved");
     const claimed = g.edges.filter((e) => e.status !== "proved");
     const claimedTasks = M.declaredClaims, openTasks = M.topOpen(6);
-    const pairs = counts.pairs, settled = counts.proved, todo = counts.claimed + counts.open;
+    const pairs = counts.pairs, settled = counts.proved, todo = counts.claimed + counts.open + M.refinements().total;
     const big = isBig();
     let at = 0;
     const no = () => String(++at).padStart(2, "0");
@@ -743,8 +746,8 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
         claimedTasks.length ? taskList(claimedTasks.slice(0, 6)) : el("p", { class: "empty" }, "Every recorded claim has a proof."),
         el("p", { class: "fine", style: "margin-top:12px" }, "Each claim gives the recorded comparison and its source. A Lean proof would settle it."),
         claimedTasks.length > 6 ? el("a", { class: "more", href: "#/open" }, `All ${fmt(claimedTasks.length)} claims →`) : null),
-      el("section", { class: "sheet open" }, tag("Pairs nobody has compared"),
-        openTasks.length ? taskList(openTasks) : el("p", { class: "empty" }, "Every pair is settled."),
+      el("section", { class: "sheet open" }, tag("Pairs with no recorded comparison"),
+        openTasks.length ? taskList(openTasks) : el("p", { class: "empty" }, "Every pair has a recorded comparison."),
         counts.open > 6 ? el("a", { class: "more", href: "#/open" }, `All ${fmt(counts.open)} open pairs →`) : null));
 
     // The numbers waiting for a definition, and the latest theorems with who proved them.
@@ -768,7 +771,8 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
         el("li", {}, el("strong", {}, "Prove."), " Write the theorem, tag it ", el("code", {}, "@[googol_edge]"), " and run ", el("code", {}, "./scripts/check.sh"), " until it passes."),
         el("li", {}, el("strong", {}, "Send."), " One pull request with that one theorem. When it is merged, every page redraws from the new graph."))),
       sheet("What you can add",
-        el("p", {}, el("strong", {}, "A proof"), " of an open comparison or of a recorded claim."),
+        el("p", {}, el("strong", {}, "A proof"), " of an open comparison, a recorded claim or a ", el("a", { href: "#/open/refinements" }, "sharper bound"), "."),
+        el("p", {}, el("a", { href: proposalLinks.questions.form }, "A research question"), " that another contributor can take up."),
         el("p", {}, el("strong", {}, "A number"), ": a definition in Lean. Its docstring is the text of its page.", M.wanted.length ? [" ", el("a", { href: "#/open/wanted" }, `${fmt(M.wanted.length)} are waiting`), "."] : null),
         el("p", {}, el("strong", {}, "A claim"), ": a comparison from a paper or a wiki, with its source, for someone to prove."),
         el("p", {}, el("strong", {}, "Better text"), ": history, dates and sources, by editing a docstring.")),
@@ -1095,7 +1099,6 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
   // The numbers that have no definition yet, from wanted.json.
   function wantedSection() {
     const all = M.wanted;
-    if (!all.length) return null;
     const out = el("div");
     const row = (w) => el("tr", {},
       el("td", { class: "stmt" }, w.research ? el("a", { href: researchHref(w.name) }, nm(w.title)) : nm(w.title), w.kind === "fn" ? el("span", { class: "tag kind" }, "Function") : null, el("div", { class: "blurb full" }, doc(w.about))),
@@ -1106,12 +1109,15 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
     const kinds = [{ label: `All (${fmt(all.length)})`, list: all }, ...Object.keys(NEEDS).map((k) => ({ label: NEEDS[k][0], list: all.filter((w) => w.needs === k) })).filter((k) => k.list.length)];
     draw(all);
     return [
-      el("div", { id: "open-wanted" }, sec("", `Numbers waiting for a definition (${fmt(all.length)})`, "The literature names these, and the library does not define them yet. A definition is one pull request; a person reads it against its source before it is merged, because Lean cannot judge that part.")),
-      el("div", { class: "sheet open", style: "margin-bottom:20px" }, tag("With an agent"),
+      el("div", { id: "open-wanted" }, sec("", `Numbers waiting for a definition (${fmt(all.length)})`, "A reviewer checks each proposed definition against the passage that names the number or function.")),
+      all.length ? el("div", { class: "sheet open", style: "margin-bottom:20px" }, tag("With an agent"),
         el("p", {}, "Name the number you want, or let the agent take one that is ready to define."),
-        cmdLine(`Read ${JOIN} and define one of the wanted numbers.`)),
+        cmdLine(`Read ${JOIN} and define one of the wanted numbers.`)) : null,
       kinds.length > 2 ? el("div", { class: "controls" }, choice("What it takes", kinds, (k) => draw(k.list))) : null,
-      sheet(null, out)];
+      all.length ? sheet(null, out) : null,
+      sheet("Suggest a definition", el("p", {}, "For a number or function missing from the list, identify the original passage, the definition it gives and a first comparison worth checking."),
+        el("div", { class: "actions" }, el("a", { class: "btn small", href: proposalLinks.definitions.form }, "Propose a number or function")),
+        cmdLine(definitionPrompt, "Copy for your agent"))];
   }
 
   // The functions that no theorem compares. One such theorem settles a pair of numbers at every
@@ -1135,7 +1141,7 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
     const growRow = (h) => el("tr", {}, el("td", { class: "stmt" }, fnLink(h)), el("td", {}, el("code", {}, `StrictMono ${short(h.decl)}`)), el("td", {}, copyButton(growthSkeleton(h), "Copy the statement")));
     const left = F.open + F.claimed;
     return [
-      el("div", { id: "open-functions" }, sec("", `Functions nobody has compared (${fmt(left)})`, left
+      el("div", { id: "open-functions" }, sec("", `Function comparisons awaiting proof (${fmt(left)})`, left
         ? `A theorem that one function stays below another settles a pair of numbers at every argument at once. ${F.compared ? `${count(F.compared, "pair")} of ${fmt(F.pairs)} ${F.compared === 1 ? "is" : "are"} proved. ` : ""}Which one is below, and from which argument on, is part of the task: the statement to copy has a direction and a threshold to correct, and Fn.LeAffine allows a shift of the argument.${left > F.list.length ? ` Listed are the ${fmt(F.list.length)} with the most values in the register.` : ""}`
         : "Every pair of functions is compared by a proof.")),
       left ? sheet(null, table(["Functions", "State", "Values in the register", "To prove"], F.list, row, 20)) : null,
@@ -1145,15 +1151,18 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
 
   function openPage(withId) {
     const { counts, declaredClaims: claimedTasks, floating } = M;
+    const refinements = M.refinements();
     const top = M.topOpen(300);
     const ranked = counts.open > top.length;
     const one = el("div");
     const showOne = (C) => {
       const { total: n, tasks } = M.openWith(C, 200);
       const mine = claimedTasks.filter((t) => t.A === C || t.B === C);
+      const weak = M.refinements(C);
+      const listed = [...mine, ...weak.tasks, ...tasks];
       one.replaceChildren(
-        sec("", `Open with ${M.name(C)} (${fmt(n + mine.length)})`, n > tasks.length ? `Showing ${fmt(tasks.length)} candidates, ranked by the smaller of the two possible gains.` : null),
-        mine.length + tasks.length ? sheet(null, pagedTasks([...mine, ...tasks])) : el("p", { class: "empty" }, "Every pair with this number is settled."));
+        sec("", `Tasks for ${M.name(C)} (${fmt(n + mine.length + weak.total)})`, n + mine.length + weak.total > listed.length ? `Showing ${fmt(listed.length)} tasks.` : null),
+        listed.length ? sheet(null, pagedTasks(listed)) : el("p", { class: "empty" }, "Every pair with this number is settled."));
     };
     const pick = picker("The open comparisons of one number", showOne, "The open comparisons of one number…");
     const C0 = withId && M.classOf.get(withId);
@@ -1173,17 +1182,19 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
     return {
       title: "Open comparisons · Googology", nav: "open",
       nodes: [
-        pageHead(null, "Open comparisons", M.wanted.length ? "What no proof settles yet, and the numbers nobody has defined yet. Each line is one pull request waiting to be written." : "What no proof settles yet. Each line is a theorem waiting for its first proof."),
+        pageHead(null, "Open comparisons", "Choose a comparison to prove, sharpen an existing bound, or ask a research question. The counts describe what this Lean library has established."),
         el("nav", { class: "figures", "aria-label": "What is open" },
           figure(claimedTasks.length, claimedTasks.length === 1 ? "claim waiting for a proof" : "claims waiting for a proof", "#/open/claims"),
           figure(floating.length, floating.length === 1 ? "number with no fixed place" : "numbers with no fixed place", "#/open/places"),
-          figure(counts.open, counts.open === 1 ? "pair nobody has compared" : "pairs nobody has compared", "#/open/pairs"),
-          fnLeft ? figure(fnLeft, fnLeft === 1 ? "pair of functions nobody has compared" : "pairs of functions nobody has compared", "#/open/functions") : null,
+          figure(counts.open, counts.open === 1 ? "pair with no recorded comparison" : "pairs with no recorded comparison", "#/open/pairs"),
+          figure(refinements.total, refinements.total === 1 ? "bound to sharpen" : "bounds to sharpen", "#/open/refinements"),
+          fnLeft ? figure(fnLeft, fnLeft === 1 ? "function comparison awaiting proof" : "function comparisons awaiting proof", "#/open/functions") : null,
           M.research.length ? figure(M.research.length, "research projects", "#/open/research") : null,
           M.wanted.length ? figure(M.wanted.length, M.wanted.length === 1 ? "number waiting for a definition" : "numbers waiting for a definition", "#/open/wanted") : null),
         el("div", { class: "sheet open", style: "margin-bottom:8px" }, tag("With an agent"),
           el("p", {}, "This line is enough to start. The agent picks one of the comparisons below, proves it and prepares the pull request."),
           cmdLine(`Read ${JOIN} and follow it.`)),
+        questionActions(),
         M.briefs.worked().map((w) => el("p", { class: "fine" }, "Worked comparison: ",
           el("a", { href: w.page }, nm(T(w.lhs)), " and ", nm(T(w.rhs))), ".")),
         C0 ? one : null,
@@ -1191,13 +1202,17 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
           ? `These comparisons have sources and await Lean proofs. Together these claims would settle ${count(counts.claimed, "pair")}.`
           : "These comparisons have sources and await Lean proofs.")),
         claimedTasks.length ? sheet(null, pagedTasks(claimedTasks)) : el("p", { class: "empty" }, "Every recorded claim has a proof."),
+        el("div", { id: "open-refinements" }, sec("", `Bounds to sharpen (${fmt(refinements.total)})`,
+          "Each pair has a proof of ≤. Determine whether the inequality is strict or the two numbers are equal.")),
+        refinements.total > refinements.tasks.length ? el("p", { class: "fine" }, `Showing ${fmt(refinements.tasks.length)} bounds.`) : null,
+        refinements.total ? sheet(null, pagedTasks(refinements.tasks)) : el("p", { class: "empty" }, "Every proved numerical bound already has a strict comparison or an equality."),
         el("div", { id: "open-places" }, sec("", `Numbers with no fixed place (${fmt(floating.length)})`, "These numbers have not been compared with every rung. Each row links the closest proved bounds and a comparison to work on.")),
         loose.length ? sheet(null, table(["Number", "Proved lower bound", "Proved upper bound", "Compare next"], loose, looseRow, 20)) : el("p", { class: "empty" }, "Every number has its place on the scale."),
-        el("div", { id: "open-pairs" }, sec("", `Pairs nobody has compared (${fmt(counts.open)})`, ranked
+        el("div", { id: "open-pairs" }, sec("", `Pairs with no recorded comparison (${fmt(counts.open)})`, ranked
           ? `Showing ${fmt(top.length)} candidates, ranked by the smaller of the two gains. Expand a pair to see what follows from each possible bound.`
           : "Expand a pair to see what follows from each possible bound. Each count includes the pair itself.")),
         ranked && !C0 ? [el("div", { class: "controls" }, pick.node), one] : null,
-        top.length ? sheet(null, pagedTasks(top)) : el("p", { class: "empty" }, "Every pair is settled."),
+        top.length ? sheet(null, pagedTasks(top)) : el("p", { class: "empty" }, "Every pair has a recorded comparison."),
         functionSection(),
         wantedSection(), researchSection()],
     };
@@ -1265,6 +1280,7 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
 
     if (info.state === "proved") {
       const steps = M.stepsOf(info), used = theoremsIn(steps);
+      const goals = info.strict ? null : refinementGoals(info.lo[0], info.hi[0]);
       return {
         title: `${title} · Googology`, nav: "scale",
         nodes: [
@@ -1273,8 +1289,14 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
           el("div", { class: "detail" },
             el("div", { class: "col" },
               sheet(`Proof path: ${count(steps.length, "step")}`, pathList(info.lo[0].id, steps)),
+              goals ? sheet("Strict or equal?",
+                el("p", {}, "The bound is proved. Which stronger statement holds?"),
+                cmdLine(goals.strict, "Copy strict goal"),
+                cmdLine(goals.equality, "Copy equality goal"),
+                cmdLine(`Read ${JOIN} and refine this proved bound. Determine which holds and prove it: ${goals.strict} or ${goals.equality}.`, "Copy for your agent"),
+                el("a", { class: "more", href: "#/open/refinements" }, "All bounds to sharpen →")) : null,
               briefPanel,
-              sheet("Can it be said more directly?", el("p", {}, "This path is the shortest one through the theorems in the library. A direct theorem, or a sharper one (a strict “<” where the path only gives “≤”), is a welcome contribution."),
+              sheet("Further contributions", steps.length > 1 ? el("p", {}, "This is the shortest proof path in the library. A direct theorem can shorten it.") : null,
                 el("a", { class: "more", href: "#/contribute" }, "How to contribute →"))),
             el("div", { class: "col side" }, numbers,
               sheet("Theorems used", used.length ? el("ul", { class: "plain" }, used.map((d) => el("li", {}, creditedDecl(d)))) : el("p", { class: "muted" }, "None: both are numerals."))))],
@@ -1466,7 +1488,7 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
     return {
       title: "Contribute · Googology", nav: "contribute",
       nodes: [
-        pageHead(null, "Contribute", "Everything on this site comes from one Lean library. You change the site by changing the library: prove something, define something, or record what a source says. Each contribution is one pull request."),
+        pageHead(null, "Contribute", "Send a Lean proof or definition in a pull request. Use a GitHub issue to propose a question for another contributor or a new number to define."),
         el("div", { class: "cols" },
           el("section", { class: "sheet open" }, tag("With an agent"),
             el("h3", {}, "One line to start."),
@@ -1479,12 +1501,17 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
 
         sec("01", "What you can add"),
         el("div", { class: "cols two" },
+          sheet("A research question", el("h3", {}, "Give someone a question to work on."),
+            el("p", {}, "State the question, link what is already known, and explain what an answer would help establish. A proof or counterexample can follow in a linked pull request."),
+            questionActions(),
+            cmdLine(`Read ${JOIN} and draft a research question with the known results and what an answer would establish.`, "Copy for your agent")),
           sheet("A proof", el("h3", {}, "Settle an open comparison."),
             el("p", {}, "Take one from ", el("a", { href: "#/open" }, "Open comparisons"), ". Write the theorem, tag it, and put it in a file under ", c("Googology/Catalog"), "."),
             codeBlock("@[googol_edge]\ntheorem googol_lt_googolplex : googol < googolplex :=\n  Nat.cast_lt.mpr (lt_ten_pow_self (10 ^ 100))")),
           sheet("A number", el("h3", {}, "Define it, and say where it comes from."),
-            el("p", {}, M.wanted.length ? ["Take one from the ", el("a", { href: "#/open/wanted" }, "numbers waiting for a definition"), ". A number that is not on that list is proposed first. "] : null, "A node is a definition of type ", c("Num"), " (a number in ", c("ℕ∞"), ") or ", c("Fn"), " (a function ", c("ℕ → ℕ∞"), "). Its docstring becomes the text of its page, so say what it is, who defined it and where."),
-            codeBlock("/-- `10 ^ 100`: a one followed by a hundred zeros. ... -/\n@[googol_node \"Googol\"]\nnoncomputable def googol : Num := ((10 ^ 100 : ℕ) : ℕ∞)")),
+            el("p", {}, "Choose a ", el("a", { href: "#/open/wanted" }, "wanted definition"), " or ", el("a", { href: proposalLinks.definitions.form }, "propose a number or function"), ". A proposal gives the original passage, the exact definition and a first comparison to investigate."),
+            codeBlock("/-- `10 ^ 100`: a one followed by a hundred zeros. ... -/\n@[googol_node \"Googol\"]\nnoncomputable def googol : Num := ((10 ^ 100 : ℕ) : ℕ∞)"),
+            cmdLine(definitionPrompt, "Copy for your agent")),
           sheet("A claim", el("h3", {}, "Record what a source says."),
             el("p", {}, "A comparison stated in a paper or a wiki, and not proved here, goes under ", c("Googology/Claims"), " with ", c("sorry"), " and its source. It is shown as a claim, never as proved, and it becomes a task for the next person."),
             codeBlock("@[googol_edge \"Wikipedia, “Steinhaus–Moser notation”\"]\ntheorem moser_lt_graham : moser < graham := sorry")),
@@ -1501,7 +1528,7 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
           el("li", {}, el("strong", {}, "Someone else named it. "), "It has a name and a definition in a source that the proposer did not write: a paper, a book, or an article of a long-standing reference work that cites one."),
           el("li", {}, el("strong", {}, "The definition is definite. "), "Where the source leaves a choice open, the entry says which reading is meant. A number whose definition was found not to make sense is left out."),
           el("li", {}, el("strong", {}, "It is not a variant of one that is there. "), "Not a registered number plus one, and not a registered function at another argument. The values of a function need no definition: one enters the register when a theorem mentions it, and a person looks at that too."),
-          el("li", {}, el("strong", {}, "Propose it in an issue. "), el("a", { href: `${REPO}/issues/new?template=number.yml`, rel: "noopener" }, "Propose a number"), " asks for the name, the source and the definition."))),
+          el("li", {}, el("strong", {}, "Check existing proposals. "), el("a", { href: proposalLinks.definitions.list }, "Numbers and functions under discussion"), " are listed on GitHub."))),
         el("p", { class: "fine", style: "margin-top:14px" }, "Every pull request gets a verdict in the summary of its check: proof only, needs a person, or not accepted as it is. ", c("./scripts/verdict.sh"), " gives the same verdict before you send it."),
 
         sec("03", "What counts", "Lean decides whether a proof counts. A person looks only at what Lean cannot judge: whether a number belongs here, and whether its definition says what its source says."),
@@ -1598,7 +1625,7 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
     else if (page === "handoff" && a) view = handoffPage(a);
     else if (page === "scale" || page === "map" || page === "ladder") view = page === "scale" ? scalePage(a, b) : scalePage();
     else if (page === "open" && a === "with" && b) view = openPage(b);
-    else if (page === "open" && !b && ["claims", "places", "pairs", "functions", "wanted", "research"].includes(a)) view = { ...openPage(), anchor: "open-" + a };
+    else if (page === "open" && !b && ["claims", "places", "pairs", "refinements", "functions", "wanted", "research"].includes(a)) view = { ...openPage(), anchor: "open-" + a };
     else if (page === "people") view = leaderboardPage();
     else if (page === "credit" && a) view = contributionPage(a);
     else if (page === "a" && a) view = personPage(a);

@@ -134,7 +134,9 @@ function buildModel(g) {
     return [Int32Array.from(f), Int32Array.from(t)];
   };
   // How many classes are proved smaller, from the set of classes that reach each one.
-  const [pf, pt] = cross(provedSteps, pre);
+  const classProofs = provedSteps.filter((s) => pre[s.a] !== pre[s.b]);
+  const pf = Int32Array.from(classProofs, (s) => pre[s.a]);
+  const pt = Int32Array.from(classProofs, (s) => pre[s.b]);
   const W = (K + 31) >>> 5;
   let down = closure(K, lists(K, pt, pf), (k) => tarjanOf[K - 1 - k]);
   const downPre = new Int32Array(K);
@@ -270,6 +272,49 @@ function buildModel(g) {
   };
   const pairHref = (A, B) => `#/pair/${enc(A[0].id)}/${enc(B[0].id)}`;
   const stepsOf = (info) => (info.lo ? path(rep[info.lo.ix], rep[info.hi.ix], info.state === "claimed", info.strict) || [] : []);
+
+  // For i < j every successor of j is strictly above i. For i ≤ j only the
+  // strict successors of j qualify. Process the DAG backwards, 32 targets at
+  // a time, so even a long chain of weak bounds needs no second closure matrix.
+  let allRefinements;
+  const refinements = (focus = null) => {
+    if (!focus && allRefinements) return allRefinements;
+    const result = { total: 0, tasks: [] };
+    const weakSources = new Set();
+    for (let e = 0; e < classProofs.length; e++) {
+      if (!classProofs[e].strict) weakSources.add(cf[e]);
+    }
+    const strictTargets = new Uint32Array(K);
+    for (let word = 0; weakSources.size && word < W; word++) {
+      for (let i = K - 1; i >= 0; i--) {
+        let others = reach[i * W + word];
+        if ((i >>> 5) === word) others &= ~(1 << (i & 31));
+        if (!others || !weakSources.has(i)) {
+          strictTargets[i] = others;
+          continue;
+        }
+        let settled = 0;
+        for (let p = succ.start[i]; p < succ.start[i + 1]; p++) {
+          const j = succ.tgt[p];
+          settled |= classProofs[succ.id[p]].strict ? reach[j * W + word] : strictTargets[j];
+        }
+        strictTargets[i] = settled;
+        let remaining = others & ~settled;
+        if (focus && i !== focus.ix) {
+          remaining &= (focus.ix >>> 5) === word ? 1 << (focus.ix & 31) : 0;
+        }
+        result.total += popcount(remaining);
+        while (remaining && result.tasks.length < 300) {
+          const bit = remaining & -remaining;
+          const A = classes[i], B = classes[32 * word + 31 - Math.clz32(bit)];
+          result.tasks.push({ A, B, kind: "refinement", href: pairHref(A, B) });
+          remaining ^= bit;
+        }
+      }
+    }
+    if (!focus) allRefinements = result;
+    return result;
+  };
 
   // The longest proved chain is the spine of the ladder.
   const best = new Int32Array(K).fill(1), prev = new Int32Array(K).fill(-1);
@@ -684,7 +729,7 @@ function buildModel(g) {
   return {
     finiteOf, g, byId, nums, isLit, classes, sorted: classes, classOf, name, leq, below, chain, floating, span,
     nearestBelow, nearestAbove, bound, knownBounds, pairState, pairInfo, pairHref, stepsOf, counts, pairCount: counts.pairs, known,
-    task, claimedTasks, declaredClaims, topOpen, confirmedByBound, openWith, headOf, edgeOf, edgesOfHead, derivedOf, valuesOfHead, headInfo,
+    task, claimedTasks, declaredClaims, topOpen, confirmedByBound, openWith, refinements, headOf, edgeOf, edgesOfHead, derivedOf, valuesOfHead, headInfo,
     tasksOfHead, findClasses, fold, fns, fnPair, fnTasks, monoOf,
   };
 }

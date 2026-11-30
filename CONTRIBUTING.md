@@ -70,12 +70,22 @@ same is found. To see the verdict before you send anything:
 
 ## What you can send
 
+### A research question
+
+Anyone can [propose a question](https://github.com/yhay81/googology/issues/new?template=question.yml)
+about a comparison, a definition or a lemma that other proofs could use. Check the
+[proposed questions](https://github.com/yhay81/googology/issues?q=is%3Aissue+is%3Aopen+label%3Aquestion)
+and the open comparisons first. Describe the question and its assumptions, link what is already
+known, and explain what an answer would establish. A contributor can pick up the issue and link a
+proof or counterexample. Use `Closes #N` on a PR that answers the question.
+
 ### A proof
 
 Take a comparison from the list of open ones: the *Open comparisons* page of the site, or
 <https://googology.org/open.json>, which `./scripts/build-site.sh` also writes to `site/open.json`.
-The list has claims waiting for a proof, pairs of numbers nobody has compared, and pairs of
-functions nobody has compared. Write one theorem and tag it:
+The list includes sourced claims, pairs with no recorded comparison, and proved bounds that can
+be sharpened. For a bound `a ≤ b`, the refinement asks whether `a < b` or `a = b`. The pair page
+links the existing proof and gives both Lean goals. Write one theorem and tag it:
 
 ```lean
 /-- A googol is smaller than a googolplex. -/
@@ -91,6 +101,13 @@ Lemmas about a notation go under `Googology/Notation`.
 The docstring of the theorem is shown on its page as the statement in words. Write one sentence.
 
 ### A number
+
+For a candidate missing from the register and wanted list, a person or an agent can draft
+the [number or function proposal](https://github.com/yhay81/googology/issues/new?template=number.yml).
+Check open number issues for duplicates. Identify the independent source and its exact passage,
+give the definition with its conventions, and suggest a first comparison, bound or small value
+to investigate. A maintainer decides on admission. The definition itself is reviewed against the
+source when its Lean implementation arrives.
 
 A node is a definition of type `Num` (a number in `ℕ∞`) or `Fn` (a function `ℕ → ℕ∞`):
 

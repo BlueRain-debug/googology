@@ -7,8 +7,9 @@ definition, every comparison is a theorem, and the result is a *comparison graph
 draws without adding anything by hand. A comparison that nobody has proved is listed as open, so
 that someone can prove it.
 
-To contribute, read [CONTRIBUTING.md](CONTRIBUTING.md). An AI agent can be pointed at
-[site/join.txt](site/join.txt).
+To contribute, read [CONTRIBUTING.md](CONTRIBUTING.md). An AI agent can use
+[site/join.txt](site/join.txt) to prove a comparison, draft a research question or propose a sourced
+number or function.
 
 ## The idea
 
@@ -129,7 +130,9 @@ npm --prefix site run dev -- --port 8765
 
 `build-site.sh` builds the library and writes `site/graph.json`, and from it `site/open.json`: what
 is left to do, as a list of tasks for agents (the comparisons of numbers and of functions that no
-proof settles, and the numbers of `site/wanted.json` that have no definition yet). It also writes
+proof settles, and the numbers of `site/wanted.json` that have no definition yet).
+`refinements` lists proved weak bounds with equality still to decide. `proposals` links the
+draft forms and live GitHub lists for research questions and definition candidates. The build also writes
 `site/credits.json`, which links each proof to its author's GitHub account, the local lemmas it uses,
 source checks on its definitions and acknowledged research handoffs. Each mathematical edition
 records its submitters and the change in what could be proved at acceptance. The leaderboard
