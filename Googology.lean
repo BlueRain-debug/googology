@@ -3,7 +3,9 @@ import Googology.Graph.Attr
 import Googology.Graph.Export
 import Googology.Notation.Arrow
 import Googology.Notation.Polygon
+import Googology.Notation.ArrowTen
 import Googology.Catalog.Arrow
 import Googology.Catalog.Graham
+import Googology.Catalog.Bowers
 import Googology.Catalog.Moser
 import Googology.Claims.Moser
