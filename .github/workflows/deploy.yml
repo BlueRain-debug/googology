@@ -25,10 +25,10 @@ jobs:
     outputs:
       publish: ${{ steps.configuration.outputs.publish }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24.22.1
           cache: npm
@@ -43,7 +43,7 @@ jobs:
         run: lake exe cache get
 
       - name: Reuse checked historical graphs
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             .lake/credit-history/graphs
@@ -81,7 +81,7 @@ jobs:
             echo "Built and tested. Automatic publication is disabled until both Cloudflare secrets are configured." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.ref == 'refs/heads/main'
         with:
           name: verified-site
@@ -99,8 +99,8 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: verified-site
           path: ${{ runner.temp }}/release
@@ -153,8 +153,8 @@ jobs:
       group: googology-live-site
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: verified-site
           path: ${{ runner.temp }}/release
