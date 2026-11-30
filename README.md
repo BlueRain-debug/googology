@@ -101,11 +101,16 @@ kept in the repository.
 
 | Page | Shows |
 |---|---|
-| Home | The counts, the ladder of proved comparisons, where to start |
-| Numbers, and a page per number | The docstring, the definition in Lean, what is proved, claimed and open about it |
-| Open comparisons, and a page per pair | The exact Lean statement to prove, what is known about both sides, a line to hand to an agent |
+| Home | A comparator for any two numbers, the counts, the ladder of proved comparisons, the map of every pair, where to start |
+| Numbers, and a page per number | The docstring, the definition in Lean, the number against every other number, the theorems about it |
+| Map | Every pair of numbers in one table: proved, claimed or open |
+| A page per pair | For a settled pair, the proof path: the theorems that give the comparison, step by step. For an open pair, the exact Lean statement to prove, what is known about both sides, a line to hand to an agent |
+| Open comparisons | The pairs that no proof settles |
 | Theorems, and a page per theorem | The statement and proof as written, the axioms it uses |
 | Contribute | How to take part, with an agent or by hand |
+
+Line style carries the status everywhere: solid for proved, dashed for claimed, dotted for open.
+`/` opens the search.
 
 ## Deploying to Cloudflare
 
