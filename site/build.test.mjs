@@ -20,6 +20,10 @@ test("full-text search covers every document and the catalog retains mathematica
   const catalog = JSON.parse(readFileSync(file("/search-catalog.json"), "utf8"));
   assert.equal(catalog.revision, model.g.revision);
   assert.ok(catalog.entries.some(item => item.title === "TREE(3)" && item.href === "/n/tree/3/"));
+  for (const [query, head] of [["BB_1", "busyBeaverOneJump"], ["BB_omega", "busyBeaverOmega"]]) {
+    const item = catalog.entries.find(entry => entry.type === "Function" && entry.href === `/n/${head}/`);
+    assert.ok(item.hay.includes(model.fold(query)));
+  }
   const tasks = [...model.claimedTasks, ...model.topOpen(200)];
   assert.deepEqual(catalog.entries.filter(item => item.type === "Open").map(item => item.href),
     tasks.map(task => publicHref(task.href, paths)));
@@ -38,6 +42,28 @@ test("the reading page loads its variable typefaces from its own build", () => {
   for (const [, url] of fonts) assert.ok(existsSync(new URL(url.replace(/^\//, ""), output)), url);
   assert.match(readFileSync(file("/font-licenses.txt"), "utf8"), /SIL Open Font License/i);
   assert.ok(doc.querySelector("main .code button[data-copy]"));
+});
+
+test("eventual domination keeps its quantifier when the order at input three is reversed", () => {
+  const tree = "Googology.tree", bb = "Googology.busyBeaverSteps";
+  const decl = "Googology.tree_eventuallyLT_busyBeaverSteps";
+  const edge = model.edgeOf.get(decl);
+  assert.equal(edge.rel, "eventuallyLt");
+  assert.deepEqual(edge.params, []);
+  assert.equal(model.fnPair(tree, bb).lo, tree);
+  const atThree = model.pairInfo(model.classOf.get(tree + " 3"), model.classOf.get(bb + " 3"));
+  assert.equal(atThree.sym, ">");
+  for (const instance of model.g.derived) {
+    assert.notEqual(model.edgeOf.get(instance.from).rel, "eventuallyLt");
+  }
+  const page = readPage("/t/tree_eventuallyLT_busyBeaverSteps/");
+  assert.match(page.querySelector("main").textContent, /for all sufficiently large n/);
+  const index = json("open.json").functions;
+  if (edge.status === "claimed") {
+    assert.ok(index.claims.some((c) => c.theorem === decl && c.relation === edge.rel));
+    const task = index.open.find((t) => t.supportingClaim === decl);
+    if (task) assert.match(task.skeleton, /Fn\.EventuallyLT tree busyBeaverSteps/);
+  }
 });
 
 test("people and agents can find the same refinements and proposal forms", () => {

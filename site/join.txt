@@ -54,10 +54,10 @@ Repository: https://github.com/yhay81/googology
    For the Lean source of a definition, read the file under Googology/Catalog, or
    "heads" in site/graph.json ("code"). graph.json holds the definitions and the
    theorems; it does not list what follows from them, and open.json does.
-   - "functions" are pairs of functions that no theorem compares. One theorem of the
-     form Fn.LeFrom N f g settles a pair of numbers at every argument, so these are
-     worth more than a single pair. Which function is below, and from which argument
-     on, is part of the task: correct the "skeleton".
+   - "functions" includes sourced function claims and pairs awaiting proof. A bound
+     with threshold N applies at each input n ≥ N. Fn.EventuallyLT compares growth
+     for sufficiently large inputs. For a claimed pair, its skeleton gives a
+     sourced theorem used in the comparison.
    - "wanted" are numbers that the literature names and the library does not define.
      Take one only if you were asked to define a number, or if nothing above suits you.
      Start with one whose "needs" is "library". See DEFINING A NUMBER below.
@@ -105,6 +105,7 @@ PROPOSING A QUESTION OR A DEFINITION
      a ≤ b      a < b      a = b                   between numbers
      Fn.LeFrom N f g        f n ≤ g n for every n ≥ N
      Fn.LeAffine N a b f g  f n ≤ g (a * n + b) for every n ≥ N
+     Fn.EventuallyLT f g    there exists N such that f n < g n for every n ≥ N
      Monotone f             StrictMono f
      a ≠ ⊤                  Fn.AllFinite f (∀ n, f n ≠ ⊤)
    An endpoint is a registered node (googol), a registered function applied to a

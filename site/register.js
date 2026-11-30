@@ -25,6 +25,20 @@ export function refinementGoals(lo, hi) {
   return { strict: `${a} < ${b}`, equality: `${a} = ${b}` };
 }
 
+// A sourced comparison may be one step in a longer chain. Keep the source's direction,
+// quantifier and parameters when copying the outstanding theorem.
+export function functionSkeleton({ f, g, claim }) {
+  if (claim?.code) return claim.code;
+  let name = short(f.decl) + "_le_" + short(g.decl);
+  let goal = ["Fn.LeFrom", 0, short(f.decl), short(g.decl)];
+  if (claim) {
+    name = short(claim.decl);
+    const relation = { eventuallyLt: "Fn.EventuallyLT", leFrom: "Fn.LeFrom", leAffine: "Fn.LeAffine" };
+    goal = [relation[claim.rel], ...(claim.params || []), short(claim.lhs), short(claim.rhs)];
+  }
+  return `@[googol_edge]\ntheorem ${name} : ${goal.join(" ")} := by\n  sorry`;
+}
+
 export function buildRegister(g, credits, wanted, sourceReviews, handoffs, papers) {
   const M = buildModel(g);
   M.briefs = proofBriefs(M);

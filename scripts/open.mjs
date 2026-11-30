@@ -6,7 +6,7 @@
 // shortlist of at most a few hundred tasks; "counts" says how many there are in all.
 import { readFileSync, writeFileSync } from "node:fs";
 import { buildModel } from "../site/model.js";
-import { leanExpr, leanName, proposalLinks, refinementGoals, short } from "../site/register.js";
+import { functionSkeleton, leanExpr, leanName, proposalLinks, refinementGoals, short } from "../site/register.js";
 import { proofBriefs } from "../site/briefs.js";
 import { sourceReviewStates } from "../site/source-review.js";
 import { researchProjects } from "../site/research.js";
@@ -62,18 +62,17 @@ const refinements = weakBounds.tasks.map(({ A, B, href }) => ({
   page: SITE + href,
 }));
 
-// Functions that no theorem compares, the ones with the most values in the register first, and
-// functions that are not proved to be increasing. A comparison of two functions settles a pair of
-// numbers at every argument.
+// Outstanding function claims and comparisons, and functions with no proved monotonicity.
 const F = M.fnTasks();
 const fn = (h) => ({ decl: h.decl, title: h.title, lean: short(h.decl), page: `${SITE}#/n/${encodeURIComponent(short(h.decl))}` });
 const functions = {
   counts: { functions: F.functions, pairs: F.pairs, proved: F.compared, claimed: F.claimed, open: F.open },
-  // Which one is below, and from which argument on, is not known. Correct the direction and the
-  // threshold, or use Fn.LeAffine N a b f g when the comparison needs a shift of the argument.
+  claims: F.claims.map((e) => ({ theorem: e.decl, relation: e.rel, lhs: e.lhs, rhs: e.rhs,
+    params: e.params, source: e.source, page: SITE + "#/t/" + encodeURIComponent(short(e.decl)) })),
   open: F.list.map((t) => ({
     f: fn(t.f), g: fn(t.g), state: t.state, brief: briefs.functions(t.f, t.g),
-    skeleton: `@[googol_edge]\ntheorem ${short(t.f.decl)}_le_${short(t.g.decl)} : Fn.LeFrom 0 ${short(t.f.decl)} ${short(t.g.decl)} := by\n  sorry`,
+    ...(t.claim ? { supportingClaim: t.claim.decl } : {}),
+    skeleton: functionSkeleton(t),
   })),
   notProvedIncreasing: F.growth.map((h) => ({ ...fn(h), skeleton: `@[googol_edge]\ntheorem ${short(h.decl)}_strictMono : StrictMono ${short(h.decl)} := by\n  sorry` })),
 };

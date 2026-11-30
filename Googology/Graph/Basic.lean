@@ -10,9 +10,9 @@ There are two kinds of nodes.
   finiteness is proved.
 * Functions, `Fn = ℕ → ℕ∞`, treated as families of numbers.
 
-Edges between numbers are `≤`, `<` and `=`. Edges between functions are `Fn.LeFrom` and
-`Fn.LeAffine`.
-A function edge states its threshold, so the number edges at each argument follow mechanically.
+Edges between numbers are `≤`, `<` and `=`. The function bounds `Fn.LeFrom` and `Fn.LeAffine`
+give a threshold for deriving number edges. `Fn.EventuallyLT` records strict growth when the
+statement only guarantees that a threshold exists.
 -/
 
 namespace Googology
@@ -44,6 +44,9 @@ def Fn.LeFrom (N : ℕ) (f g : Fn) : Prop := ∀ n, N ≤ n → f n ≤ g n
 
 /-- `f n ≤ g (a * n + b)` at every `n ≥ N`: a comparison that allows a shift of the argument. -/
 def Fn.LeAffine (N a b : ℕ) (f g : Fn) : Prop := ∀ n, N ≤ n → f n ≤ g (a * n + b)
+
+/-- Beyond some threshold, every value of f is strictly below the corresponding value of g. -/
+def Fn.EventuallyLT (f g : Fn) : Prop := ∃ N, ∀ n ≥ N, f n < g n
 
 theorem Fn.LeFrom.refl (f : Fn) : Fn.LeFrom 0 f f := fun _ _ => le_rfl
 

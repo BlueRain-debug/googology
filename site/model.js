@@ -1,3 +1,5 @@
+import { fold } from "./notation.js";
+
 // The model: everything the pages need, worked out once from graph.json.
 //
 // graph.json holds the edges and not what follows from them, because what follows is quadratic in
@@ -643,17 +645,16 @@ function buildModel(g) {
     return all.sort((x, y) => (x.kind === "claimed" ? 0 : 1) - (y.kind === "claimed" ? 0 : 1) || y.score - x.score).slice(0, limit);
   };
 
-  // Functions. f is known to stay below g when theorems of the form Fn.LeFrom or Fn.LeAffine
-  // lead from f to g: f n ≤ g (a·n + b) from some n on. Two such steps make one as long as the
-  // first has a ≥ 1, so only those are followed further than one step.
+  // At the function level every comparison gives an eventual weak bound, possibly with an
+  // affine change of input. Its output argument must grow to use a later edge's threshold.
   const fns = g.heads.filter((h) => h.kind === "fn");
   const fnIx = new Map(fns.map((h, i) => [h.decl, i]));
   const fnSteps = [], monoOf = new Map();
   for (const e of g.edges) {
     const a = fnIx.get(e.lhs), b = fnIx.get(e.rhs);
     if (a == null || b == null) continue;
-    if (e.rel === "leFrom" || e.rel === "leAffine") {
-      if (a !== b) fnSteps.push({ a, b, proved: e.status === "proved", chains: e.rel === "leFrom" || e.params[1] >= 1, edge: e });
+    if (["leFrom", "leAffine", "eventuallyLt"].includes(e.rel)) {
+      if (a !== b) fnSteps.push({ a, b, proved: e.status === "proved", chains: e.rel !== "leAffine" || e.params[1] >= 1, edge: e });
     } else if ((e.rel === "mono" || e.rel === "strictMono") && e.status === "proved") {
       if (monoOf.get(e.lhs) !== "strictMono") monoOf.set(e.lhs, e.rel);
     }
@@ -664,13 +665,17 @@ function buildModel(g) {
   const fnReach = (i, withClaims) => {
     const key = 2 * i + (withClaims ? 1 : 0);
     if (fnReachMemo.has(key)) return fnReachMemo.get(key);
-    const seen = new Set(), queue = [i];
+    const seen = new Map(), expanded = new Set([i]), queue = [{ at: i, claim: null }];
     while (queue.length) {
-      const v = queue.pop();
-      for (const s of fnOut[v]) {
-        if ((!s.proved && !withClaims) || s.b === i || seen.has(s.b)) continue;
-        seen.add(s.b);
-        if (s.chains) queue.push(s.b);
+      const { at, claim } = queue.pop();
+      for (const s of fnOut[at]) {
+        if ((!s.proved && !withClaims) || s.b === i) continue;
+        const witness = claim ?? (s.proved ? null : s.edge);
+        if (!seen.has(s.b)) seen.set(s.b, witness);
+        if (s.chains && !expanded.has(s.b)) {
+          expanded.add(s.b);
+          queue.push({ at: s.b, claim: witness });
+        }
       }
     }
     fnReachMemo.set(key, seen);
@@ -680,8 +685,10 @@ function buildModel(g) {
   const fnPair = (f, h) => {
     const i = fnIx.get(f), j = fnIx.get(h);
     for (const withClaims of [false, true]) {
-      const ab = fnReach(i, withClaims).has(j), ba = fnReach(j, withClaims).has(i);
-      if (ab || ba) return { state: withClaims ? "claimed" : "proved", lo: ab ? f : h, hi: ab ? h : f, both: ab && ba };
+      const fromF = fnReach(i, withClaims), fromH = fnReach(j, withClaims);
+      const ab = fromF.has(j), ba = fromH.has(i);
+      if (ab || ba) return { state: withClaims ? "claimed" : "proved", lo: ab ? f : h, hi: ab ? h : f,
+        both: ab && ba, claim: ab ? fromF.get(j) : fromH.get(i) };
     }
     return { state: "open" };
   };
@@ -698,19 +705,19 @@ function buildModel(g) {
       const p = fnPair(fns[i].decl, fns[j].decl);
       if (p.state === "proved") { compared++; continue; }
       if (p.state === "claimed") claimed++; else open++;
-      pairs.push({ f: fns[i], g: fns[j], state: p.state, score: weightOf[i] * weightOf[j] });
+      pairs.push({ f: fns[i], g: fns[j], state: p.state, claim: p.claim, score: weightOf[i] * weightOf[j] });
       if (pairs.length >= 4 * KEEP) trim();
     }
     trim();
     fnMemo = {
       functions: fns.length, pairs: (fns.length * (fns.length - 1)) / 2, compared, claimed, open,
-      list: pairs, growth: fns.filter((h) => !monoOf.has(h.decl)),
+      list: pairs, claims: fnSteps.filter((s) => !s.proved).map((s) => s.edge),
+      growth: fns.filter((h) => !monoOf.has(h.decl)),
     };
     return fnMemo;
   };
 
   // Finding a class by what a person types.
-  const fold = (s) => String(s).toLowerCase().replace(/↑/g, "^");
   let hay = null;
   const findClasses = (query, limit) => {
     const { list } = byWeight();

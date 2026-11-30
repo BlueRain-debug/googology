@@ -18,7 +18,9 @@ number or function.
   theorem of its own.
 - An **edge** is a theorem whose statement has one of a few fixed shapes. Between numbers: `≤`,
   `<`, `=`. Between functions: `Fn.LeFrom N f g` (`f n ≤ g n` for every `n ≥ N`) and
-  `Fn.LeAffine N a b f g` (`f n ≤ g (a * n + b)` for every `n ≥ N`). About one function:
+  `Fn.LeAffine N a b f g` (`f n ≤ g (a * n + b)` for every `n ≥ N`).
+  `Fn.EventuallyLT f g` means `f n < g n` for all sufficiently large `n`. Comparing values at
+  a particular input requires a known threshold or a separate theorem. About one function:
   `Monotone f` and `StrictMono f`. Register `x ≠ ⊤` to certify one finite number or
   `Fn.AllFinite f` to certify every value of a function.
 - An edge has a **status**. It is *proved* if its proof uses only the standard axioms (`propext`,

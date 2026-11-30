@@ -22,3 +22,4 @@ import Googology.Claims.Fish
 import Googology.Catalog.BusyBeaver
 import Googology.Claims.BusyBeaver
 import Googology.Claims.PaperBounds
+import Googology.Claims.OracleBeaver

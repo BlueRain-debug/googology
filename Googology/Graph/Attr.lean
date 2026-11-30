@@ -9,7 +9,7 @@ import Lean
 * `@[googol_edge]` registers a theorem as an edge. Its statement must have one of these shapes:
   `a ≤ b`, `a < b`, `a = b`, `a ≥ b`, `a > b` (`a`, `b` numbers),
   `Fn.LeFrom N f g`, `Fn.LeAffine N a b f g` (`f`, `g` functions; `N`, `a`, `b` numerals),
-  `Monotone f`, `StrictMono f`, `Fn.AllFinite f` (`f` a function), or `a ≠ ⊤` (`a` a number).
+  `Fn.EventuallyLT f g`, `Monotone f`, `StrictMono f`, `Fn.AllFinite f`, or `a ≠ ⊤`.
   An endpoint is a registered node, a registered node applied to arguments, or a natural-number
   numeral.
   `@[googol_edge "source"]` records where the statement comes from.
@@ -47,7 +47,7 @@ structure NodeDecl where
 
 structure EdgeDecl where
   decl : Name
-  /-- One of `"le"`, `"lt"`, `"eq"`, `"leFrom"`, `"leAffine"`, `"mono"`, `"strictMono"`, `"finite"`.
+  /-- One of `"le"`, `"lt"`, `"eq"`, `"leFrom"`, `"leAffine"`, `"eventuallyLt"`, `"mono"`, `"strictMono"`, `"finite"`.
   A property repeats its endpoint in `lhs` and `rhs`. -/
   rel : String
   /-- `#[N]` for `leFrom`, `#[N, a, b]` for `leAffine`. -/
@@ -132,7 +132,7 @@ def parseEdge (decl : Name) (type : Expr) (source : Option String) : MetaM EdgeD
     let lhs ← parseEndpoint f
     let rhs ← parseEndpoint g
     unless lhs.kind == "fn" && rhs.kind == "fn" do
-      throwError "an edge LeFrom or LeAffine must be between functions"
+      throwError "a function comparison must be between functions"
     return { decl, rel, params, lhs, rhs, source }
   let prop (rel : String) (f : Expr) : MetaM EdgeDecl := do
     let e ← parseEndpoint f
@@ -154,11 +154,12 @@ def parseEdge (decl : Name) (type : Expr) (source : Option String) : MetaM EdgeD
   | GT.gt _ _ a b => num "lt" b a
   | Eq _ a b => num "eq" a b
   | Googology.Fn.LeFrom N f g => fn "leFrom" #[← natParam "the threshold" N] f g
+  | Googology.Fn.EventuallyLT f g => fn "eventuallyLt" #[] f g
   | Googology.Fn.LeAffine N a b f g =>
     fn "leAffine" #[← natParam "the threshold" N, ← natParam "the coefficient" a,
       ← natParam "the constant" b] f g
   | _ => throwError "the statement of a googol_edge must have one of the shapes a ≤ b, a < b, \
-      a = b, Fn.LeFrom N f g, Fn.LeAffine N a b f g, Monotone f, StrictMono f, a ≠ ⊤, Fn.AllFinite f"
+      a = b, Fn.LeFrom N f g, Fn.LeAffine N a b f g, Fn.EventuallyLT f g, Monotone f, StrictMono f, a ≠ ⊤, Fn.AllFinite f"
 
 syntax (name := googol_node) "googol_node " str : attr
 syntax (name := googol_edge) "googol_edge" (ppSpace str)? : attr

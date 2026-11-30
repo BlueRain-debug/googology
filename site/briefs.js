@@ -129,7 +129,7 @@ function proofBriefs(model, base = "") {
     }
     for (const x of left.slice(0, 3)) for (const y of right.slice(0, 3)) sample(x, y);
     for (const h of [f, g]) related.push(...model.edgesOfHead(h.decl)
-      .filter((e) => ["strictMono", "mono", "leFrom", "leAffine"].includes(e.rel)));
+      .filter((e) => ["strictMono", "mono", "leFrom", "leAffine", "eventuallyLt"].includes(e.rel)));
     return { examples, lemmas: readingList(related) };
   }
 

@@ -21,7 +21,7 @@ open Lean Meta
 
 namespace Googology.Graph
 
-/-- An edge between numbers: `<` if `strict`, otherwise `≤`. -/
+/-- An order edge for cycle checking, strict or weak. Function endpoints compare at the same n. -/
 structure NumEdge where
   lhs : Nat
   rhs : Nat
@@ -286,7 +286,7 @@ def build : CoreM Built := do
   let mut table : Table := {}
   let mut declared : Array Json := #[]
   let mut states : Array (EdgeDecl × String × Array Name) := #[]
-  let mut numEdges : Array NumEdge := #[]
+  let mut cycleEdges : Array NumEdge := #[]
   let mut fnEdges : Array (EdgeDecl × Bool) := #[]
   let mut lemmaNames : NameSet := {}
   for e in edgeDecls do
@@ -311,14 +311,19 @@ def build : CoreM Built := do
     let (t₂, j) := t₁.add e.rhs
     table := t₂
     if e.rel == "le" then
-      numEdges := numEdges.push { lhs := i, rhs := j, strict := false, proved }
+      cycleEdges := cycleEdges.push { lhs := i, rhs := j, strict := false, proved }
     else if e.rel == "lt" then
-      numEdges := numEdges.push { lhs := i, rhs := j, strict := true, proved }
+      cycleEdges := cycleEdges.push { lhs := i, rhs := j, strict := true, proved }
     else if e.rel == "eq" then
-      numEdges := numEdges.push { lhs := i, rhs := j, strict := false, proved }
-      numEdges := numEdges.push { lhs := j, rhs := i, strict := false, proved }
+      cycleEdges := cycleEdges.push { lhs := i, rhs := j, strict := false, proved }
+      cycleEdges := cycleEdges.push { lhs := j, rhs := i, strict := false, proved }
     else if e.rel != "finite" then
       fnEdges := fnEdges.push (e, proved)
+      -- Beyond the maximum of their thresholds, same-input comparisons hold simultaneously.
+      -- A shifted affine comparison can form a cycle without comparing f(n) with itself.
+      if e.rel == "eventuallyLt" || e.rel == "leFrom" ||
+          (e.rel == "leAffine" && e.params[1]? == some 1 && e.params[2]? == some 0) then
+        cycleEdges := cycleEdges.push { lhs := i, rhs := j, strict := e.rel == "eventuallyLt", proved }
   -- Number edges from function edges, applied only at declared endpoints and not chained.
   let declaredValues := table
   let mut derived : Array Json := #[]
@@ -339,7 +344,7 @@ def build : CoreM Built := do
       let (t₁, i) := table.add l
       let (t₂, j) := t₁.add r
       table := t₂
-      numEdges := numEdges.push { lhs := i, rhs := j, strict := false, proved }
+      cycleEdges := cycleEdges.push { lhs := i, rhs := j, strict := false, proved }
       derived := derived.push <| Json.mkObj [
         ("lhs", l.id), ("rhs", r.id), ("rel", "le"), ("from", toJson e.decl),
         ("status", statusStr proved)]
@@ -351,7 +356,7 @@ def build : CoreM Built := do
     for idx in [1:sorted.size] do
       let (_, i) := sorted[idx-1]!
       let (_, j) := sorted[idx]!
-      numEdges := numEdges.push { lhs := i, rhs := j, strict, proved }
+      cycleEdges := cycleEdges.push { lhs := i, rhs := j, strict, proved }
       derived := derived.push <| Json.mkObj [
         ("lhs", table.nodes[i]!.id), ("rhs", table.nodes[j]!.id),
         ("rel", if strict then "lt" else "le"), ("from", toJson e.decl),
@@ -361,9 +366,9 @@ def build : CoreM Built := do
   let lits := (Array.range nodes.size).filterMap fun i => nodes[i]!.lit.map fun v => (v, i)
   let lits := lits.qsort fun x y => x.1 < y.1
   for idx in [1:lits.size] do
-    numEdges := numEdges.push
+    cycleEdges := cycleEdges.push
       { lhs := lits[idx-1]!.2, rhs := lits[idx]!.2, strict := true, proved := true }
-  let contradictions := (strictCycles nodes.size numEdges).map fun i => nodes[i]!.id
+  let contradictions := (strictCycles nodes.size cycleEdges).map fun i => nodes[i]!.id
   let mut heads : Array Json := #[]
   for d in nodeDecls do
     let (info, sources') ← (declInfo d.decl).run sources

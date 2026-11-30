@@ -1,4 +1,6 @@
-export const fold = (text) => String(text).toLowerCase().replace(/↑/g, "^");
+export const fold = (text) => String(text).normalize("NFKC").toLowerCase().replace(/↑/g, "^")
+  .replace(/_\{([^}]+)\}/g, "_$1")
+  .replace(/\bbb_?(omega|ω|\d+)/g, (_, level) => "bb" + (level === "omega" ? "ω" : level));
 
 // The same notation is used in printed pages, the explorer and search results.
 export function formatNotation(document, text, subs = true) {

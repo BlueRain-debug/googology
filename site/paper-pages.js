@@ -5,7 +5,7 @@ export function createPaperPages({ M, el, nm, pageHead, sheet, notFound }) {
   const metadata = (paper) => el("p", { class: "fine" }, paper.authors, " · ", paper.venue, " · ", paper.year);
   const textLink = (paper, passage) => paper.pdf
     ? el("a", { href: paper.pdf + (passage?.page ? "#page=" + passage.page : "") }, passage?.page ? "Open PDF at passage" : "Read PDF")
-    : el("a", { href: paper.url }, "Read original note");
+    : el("a", { href: paper.url }, "Read source");
 
   function entryLink(entry) {
     const [name, arg] = entry.split("/");

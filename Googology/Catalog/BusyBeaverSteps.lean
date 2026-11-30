@@ -44,7 +44,7 @@ end Googology.Beaver
 
 namespace Googology
 
-/-- S(n), also written BB(n), is the longest halting time of a binary n-state Turing machine
+/-- S(n), also written BB(n) or BB₀(n), is the longest halting time of a binary n-state Turing machine
 started on a blank, two-way infinite tape. Count the transition entering the separate halt
 state. A nonhalting table contributes zero. Radó's other function Σ(n) counts final ones. -/
 @[googol_node "Busy beaver time S({})"]

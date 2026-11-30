@@ -1,7 +1,7 @@
 import { fold, formatNotation } from "./notation.js";
 import { createPaperPages } from "./paper-pages.js";
 import * as researchHandoffs from "./handoffs.js";
-import { REPO, leanExpr, leanName, proposalLinks, refinementGoals, short } from "./register.js";
+import { REPO, functionSkeleton, leanExpr, leanName, proposalLinks, refinementGoals, short } from "./register.js";
 import { createCreditPages, monthUTC } from "./credit-pages.js";
 import { authorsOf, proofStandings } from "./standings.js";
 
@@ -120,6 +120,7 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
     if (e.rel === "finite") return M.byId.get(e.lhs)?.kind === "fn" ? `Every value of ${L} is finite` : `${L} is finite`;
     if (e.rel === "mono") return `${L} never decreases as n grows`;
     if (e.rel === "strictMono") return `${L} is strictly increasing in n`;
+    if (e.rel === "eventuallyLt") return `${L} < ${R} for all sufficiently large n`;
     const N = e.params[0];
     const range = N > 0 ? `for every n ≥ ${N}` : "for every n";
     if (e.rel === "leFrom") return `${L} ≤ ${R} ${range}`;
@@ -1095,9 +1096,6 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
         cmdLine(definitionPrompt, "Copy for your agent"))];
   }
 
-  // The functions that no theorem compares. One such theorem settles a pair of numbers at every
-  // argument, so these come before single pairs in what a proof is worth.
-  const fnSkeleton = (f, g) => `@[googol_edge]\ntheorem ${short(f.decl)}_le_${short(g.decl)} : Fn.LeFrom 0 ${short(f.decl)} ${short(g.decl)} := by\n  sorry`;
   const growthSkeleton = (f) => `@[googol_edge]\ntheorem ${short(f.decl)}_strictMono : StrictMono ${short(f.decl)} := by\n  sorry`;
   function functionSection() {
     const F = M.fnTasks();
@@ -1110,15 +1108,17 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
         el("td", { class: "stmt" }, fnLink(t.f), " and ", fnLink(t.g)),
         el("td", {}, t.state === "claimed" ? status("claimed", "Claimed") : status("open", "Open")),
         el("td", {}, `${fmt(values(t.f))} and ${fmt(values(t.g))}`),
-        el("td", {}, copyButton(fnSkeleton(t.f, t.g), "Copy the statement"),
+        el("td", {}, t.claim ? el("a", { href: theoremHref(t.claim.decl) }, "Claim used in this comparison") : null,
+          copyButton(functionSkeleton(t), "Copy the statement"),
           brief.examples.length || brief.lemmas.length ? el("details", {}, el("summary", {}, "Proof brief"), briefContents(brief)) : null));
     };
     const growRow = (h) => el("tr", {}, el("td", { class: "stmt" }, fnLink(h)), el("td", {}, el("code", {}, `StrictMono ${short(h.decl)}`)), el("td", {}, copyButton(growthSkeleton(h), "Copy the statement")));
     const left = F.open + F.claimed;
     return [
       el("div", { id: "open-functions" }, sec("", `Function comparisons awaiting proof (${fmt(left)})`, left
-        ? `A theorem that one function stays below another settles a pair of numbers at every argument at once. ${F.compared ? `${count(F.compared, "pair")} of ${fmt(F.pairs)} ${F.compared === 1 ? "is" : "are"} proved. ` : ""}Which one is below, and from which argument on, is part of the task: the statement to copy has a direction and a threshold to correct, and Fn.LeAffine allows a shift of the argument.${left > F.list.length ? ` Listed are the ${fmt(F.list.length)} with the most values in the register.` : ""}`
+        ? `${count(F.compared, "pair")} of ${fmt(F.pairs)} ${F.compared === 1 ? "has" : "have"} a proved bound. An explicit threshold gives individual comparisons from that input onward. An eventual bound compares growth for all sufficiently large inputs. For an open pair, choose the direction and threshold of the proposed goal.${left > F.list.length ? ` Listed are the ${fmt(F.list.length)} with the most values in the register.` : ""}`
         : "Every pair of functions is compared by a proof.")),
+      F.claims.length ? sheet("Function comparisons stated in the literature", edgeTable(F.claims)) : null,
       left ? sheet(null, table(["Functions", "State", "Values in the register", "To prove"], F.list, row, 20)) : null,
       F.growth.length ? [el("p", { class: "fine" }, `${count(F.growth.length, "function")} ${F.growth.length === 1 ? "is" : "are"} not proved to be increasing. Without that, a comparison at one argument says nothing about the next.`),
         sheet(null, table(["Function", "To prove", ""], F.growth, growRow, 20))] : null];
@@ -1508,7 +1508,7 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
 
         sec("03", "What counts", "Lean decides whether a proof counts. A person looks only at what Lean cannot judge: whether a number belongs here, and whether its definition says what its source says."),
         sheet(null, el("ul", { class: "plain" },
-          el("li", {}, el("strong", {}, "The statement has a fixed shape. "), c("a ≤ b"), ", ", c("a < b"), " or ", c("a = b"), " between numbers; ", c("Fn.LeFrom N f g"), " or ", c("Fn.LeAffine N a b f g"), " between functions; ", c("Monotone f"), ", ", c("StrictMono f"), ", ", c("a ≠ ⊤"), " or ", c("Fn.AllFinite f"), ". Anything else is rejected when it is registered, so the graph stays machine-readable."),
+          el("li", {}, el("strong", {}, "The statement has a fixed shape. "), c("a ≤ b"), ", ", c("a < b"), " and ", c("a = b"), " compare numbers. ", c("Fn.LeFrom N f g"), ", ", c("Fn.LeAffine N a b f g"), " and ", c("Fn.EventuallyLT f g"), " compare functions. A property takes the form ", c("Monotone f"), ", ", c("StrictMono f"), ", ", c("a ≠ ⊤"), " or ", c("Fn.AllFinite f"), "."),
           el("li", {}, el("strong", {}, "The proof is complete. "), "No ", c("sorry"), ", and no axioms beyond ", c("propext"), ", ", c("Classical.choice"), " and ", c("Quot.sound"), ". That rules out ", c("native_decide"), "."),
           el("li", {}, el("strong", {}, "A claim names its source. "), "A statement without a proof and without a source is refused."),
           el("li", {}, el("strong", {}, "Nothing contradicts. "), "If the edges ever imply that a number is smaller than itself, the check fails."),

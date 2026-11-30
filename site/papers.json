@@ -1,5 +1,33 @@
 [
   {
+    "id": "aaronson-busy-beaver", "title": "The Busy Beaver Frontier",
+    "authors": "Scott Aaronson", "year": 2020, "venue": "ACM SIGACT News 51(3), 32–54",
+    "url": "https://doi.org/10.1145/3427361.3427369", "pdf": "https://scottaaronson.com/bb.pdf",
+    "passages": [
+      { "at": "§2, Proposition 2", "page": 4, "entries": ["busyBeaverSteps"], "note": "Knowing the longest halting time decides halting by bounded simulation. A halting oracle also suffices to compute that maximum." },
+      { "at": "§2, Proposition 3", "page": 5, "entries": ["busyBeaverSteps", "goodstein", "tree"], "note": "BB eventually exceeds each total computable function. The threshold depends on the function. This register applies the proposition to Goodstein lengths and to TREE, whose finite possibilities can be searched one level at a time." },
+      { "at": "§3, Above and Below Busy Beaver", "page": 6, "entries": ["busyBeaverSteps", "busyBeaverOneJump", "busyBeaverTwoJumps", "busyBeaverThreeJumps"], "note": "Iterating the halting oracle yields successive Busy Beaver functions. Each successor eventually exceeds every function computable with the preceding Busy Beaver as an oracle." },
+      { "at": "§3, passage to computable ordinals", "page": 6, "entries": ["busyBeaverOmega"], "note": "Aaronson includes the first limit level ω. This register pairs a finite jump level with a program code for each query. Exact values depend on the query convention." },
+      { "at": "§4, table of records, row n = 3", "page": 8, "entries": ["busyBeaverSteps/3"], "note": "The three-state row gives 21 transitions for the time record and six ones for the productivity record." }
+    ]
+  },
+  {
+    "id": "lin-rado", "title": "Computer Studies of Turing Machine Problems",
+    "authors": "Shen Lin and Tibor Radó", "year": 1965, "venue": "Journal of the ACM 12(2), 196–212",
+    "url": "https://doi.org/10.1145/321264.321270",
+    "passages": [
+      { "at": "Abstract, p. 196", "entries": ["busyBeaverSteps/3"], "note": "Lin and Radó establish SH(3) = 21, the maximum number of shifts of a three-state binary machine. The register calls this time function S." }
+    ]
+  },
+  {
+    "id": "turing-ordinal-logics", "title": "Systems of Logic Based on Ordinals",
+    "authors": "A. M. Turing", "year": 1939, "venue": "Proceedings of the London Mathematical Society s2-45, 161–228",
+    "url": "https://doi.org/10.1112/plms/s2-45.1.161", "pdf": "https://people.math.ethz.ch/~halorenz/4students/Literatur/TuringOrdinalLogic.pdf",
+    "passages": [
+      { "at": "§4, oracle machines, original p. 173", "page": 22, "entries": ["busyBeaverOneJump", "busyBeaverTwoJumps", "busyBeaverThreeJumps", "busyBeaverOmega"], "note": "Turing introduces a machine with an oracle step and gives a diagonal argument about what such machines can decide. This is the historical source for the machine model underlying the later Busy Beaver hierarchy." }
+    ]
+  },
+  {
     "id": "giroux-2026", "title": "A Lower Bound for Kruskal’s Weak Tree Function tree(3)",
     "authors": "Mark Giroux", "year": 2026, "venue": "arXiv preprint",
     "url": "https://arxiv.org/abs/2601.19658", "pdf": "https://arxiv.org/pdf/2601.19658",

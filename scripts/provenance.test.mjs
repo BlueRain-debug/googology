@@ -21,6 +21,7 @@ test("a proof keeps separate credits for its author, supporting lemma, review an
   for (const dir of ["scripts", "site", "Googology", "credit", ".lake/credit-history/graphs"]) mkdirSync(join(root, dir), { recursive: true });
   for (const script of ["credits.mjs", "provenance.mjs", "credit-ledger.mjs", "credit-identity.mjs", "priority.mjs", "submissions.mjs", "credit-graphs.sh"]) cpSync(new URL(script, import.meta.url), join(root, "scripts", script));
   cpSync(new URL("../site/model.js", import.meta.url), join(root, "site/model.js"));
+  cpSync(new URL("../site/notation.js", import.meta.url), join(root, "site/notation.js"));
   cpSync(new URL("../site/source-review.js", import.meta.url), join(root, "site/source-review.js"));
   const git = (...args) => execFileSync("git", args, { cwd: root, stdio: "pipe" });
   git("init", "-q");
