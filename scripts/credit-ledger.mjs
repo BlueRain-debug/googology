@@ -12,7 +12,7 @@ export function settlement(before, after, stable) {
   const overlap = [];
   for (const old of before.classes) {
     const n = old.find(v => stable(v) && after.classOf.has(v.id));
-    if (n) overlap.push({ old, now: after.classOf.get(n.id), lit: old.every(before.isLit) });
+    if (n) overlap.push({ old, now: after.classOf.get(n.id), id: n.id, lit: old.every(before.isLit) });
   }
   let total = 0;
   const examples = [];
@@ -23,7 +23,7 @@ export function settlement(before, after, stable) {
       if (a.lit && b.lit || before.leq(a.old, b.old, false) || before.leq(b.old, a.old, false)) continue;
       if (after.leq(a.now, b.now, false) || after.leq(b.now, a.now, false)) {
         total++;
-        if (examples.length < 5) examples.push([a.old[0].id, b.old[0].id]);
+        if (examples.length < 5) examples.push([a.id, b.id]);
       }
     }
   }

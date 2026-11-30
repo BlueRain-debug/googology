@@ -227,7 +227,10 @@ their participation by approving that revision in GitHub.
 If another PR independently proved the same formal statement, link the PR and successful
 check on the theorem's correction link. A maintainer compares the statements and can enter the
 review URL, statement meaning, submitted SHA, PR, run, author account ID and reception time in
-`credit/submissions.json`. CI verifies the GitHub receipt. An earlier checked submission can
+`credit/submissions.json`. Include its `base` commit from main, submitted Git `tree` and
+`patchSha256`. Save `git diff --binary --full-index "$base" "$head"` in
+`credit/submissions/<head>.patch`. CI verifies the receipt against GitHub and reconstructs the
+exact submitted source tree from the archived patch. An earlier checked submission can
 receive first credit even when a different proof was merged. Independent checks received in
 the same second share first credit. The accepted source keeps its own authorship.
 

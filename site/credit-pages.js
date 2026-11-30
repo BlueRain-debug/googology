@@ -147,7 +147,8 @@ function proofEvidence(e) {
         el("br"),el("small",{},"Source checked " + r.reviewed + " by " + r.reviewer))) :
         el("p",{class:"fine"},"Priority in the literature is open for source review."),
       independent.map(r => el("p",{},contributorLinks(r)," · independently submitted ",day(r.date)," · ",
-        el("a",{href:REPO+"/actions/runs/"+r.checked},"Successful check")," · ",evidenceLink(r))),
+        el("a",{href:REPO+"/actions/runs/"+r.checked},"Successful check")," · ",evidenceLink(r),
+        M.g.revision ? [" · ",el("a",{href:REPO+"/blob/"+M.g.revision+"/credit/submissions/"+r.head+".patch"},"Archived submitted proof")] : null)),
       el("a",{class:"more",href:REPO+"/issues/new?title="+enc("Prior work on "+e.decl)},"Submit a source or correction →")),
     creditedProof ? sheet("Citation and verification", citation ? [
       el("p",{},contributorLinks(c),". ",nm(edgeText(e)),". Googology."),

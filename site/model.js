@@ -383,15 +383,25 @@
       const i = A.ix, j = B.ix;
       if (leqIx(i, j, false)) return 0;
       const words = [];
+      // If the reverse bound is known, the new bound merges an interval. Two
+      // incomparable members of that interval can be reached in both orders.
+      const merging = leqIx(j, i, false);
+      const shared = merging ? new Uint32Array(W) : null;
       for (let w = 0; w < W; w++) {
         const bits = reach[j * W + w] & ~reach[i * W + w];
         if (bits) words.push([w, bits]);
+        if (shared) shared[w] = bits & reachT[i * W + w] & ~reachT[j * W + w];
       }
-      let total = 0;
+      let total = 0, countedTwice = 0;
       visitDifference(reachT, i, j, x => {
-        for (const [w, bits] of words) total += popcount(bits & ~(reach[x * W + w] | reachT[x * W + w]));
+        const inside = shared && (shared[x >>> 5] & (1 << (x & 31)));
+        for (const [w, bits] of words) {
+          const gain = bits & ~(reach[x * W + w] | reachT[x * W + w]);
+          total += popcount(gain);
+          if (inside) countedTwice += popcount(gain & shared[w]);
+        }
       });
-      return total;
+      return total - countedTwice / 2;
     };
     const impactOfBound = (i, j) => {
       // Common successors were already above A. Use the existing claim-inclusive

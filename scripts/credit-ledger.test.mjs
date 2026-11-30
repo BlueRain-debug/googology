@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { creditLedger } from "./credit-ledger.mjs";
-import { competingSubmissions } from "./submissions.mjs";
+import { competingSubmissions, verifyProofPatch } from "./submissions.mjs";
 import { priorityEvidence } from "./priority.mjs";
 import { buildModel } from "../site/model.js";
 import { proofStandings, rankedStandings } from "../site/standings.js";
@@ -59,6 +64,7 @@ test("renaming and removing an accepted result preserve its first receipt, and a
 
 test("an earlier independently checked submission keeps priority even if the accepted proof differs", () => {
   const receipt = { decl: proof.decl, meaning: proof.meaning, head: "a".repeat(40), checked: 12,
+    base: "b".repeat(40), tree: "c".repeat(40), patchSha256: "d".repeat(64),
     pr: 4, by: "earlier", accountId: 24, date: "2026-02-06T00:00:00Z", review: "https://github.com/yhay81/googology/pull/5" };
   const get = r => creditLedger([start, bridge], bridge, identity, {}, undefined, competingSubmissions([r]));
   const first = get(receipt), c = first.decls[proof.decl];
@@ -71,6 +77,35 @@ test("an earlier independently checked submission keeps priority even if the acc
   assert.deepEqual(rankedStandings(proofStandings(tie, "2026-02"), "firsts").map(r => r.rank), [1,1,1]);
   assert.throws(() => competingSubmissions([{ ...receipt, checked: 0 }]), /Invalid/);
   assert.equal(get({ ...receipt, meaning: "456" }).decls[proof.decl].by, "builder");
+});
+
+test("an independently submitted source tree can be recovered after its branch disappears", t => {
+  const cwd = mkdtempSync(join(tmpdir(), "archived-proof-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8" });
+  git("init", "-q");
+  writeFileSync(join(cwd, "Proof.lean"), "example : True := trivial\n");
+  git("add", "Proof.lean");
+  git("-c", "user.name=Proof", "-c", "user.email=proof@example.org", "-c", "commit.gpgsign=false", "commit", "-qm", "Base");
+  const base = git("rev-parse", "HEAD").trim(), head = "a".repeat(40);
+  writeFileSync(join(cwd, "Proof.lean"), "example : 1 = 1 := rfl\n");
+  git("add", "Proof.lean");
+  const tree = git("write-tree").trim(), patch = git("diff", "--cached", "--binary", "--full-index", base);
+  git("restore", "--source", base, "--staged", "--worktree", "--", "Proof.lean");
+  mkdirSync(join(cwd, "credit", "submissions"), { recursive: true });
+  writeFileSync(join(cwd, "credit", "submissions", head + ".patch"), patch);
+  const receipt = { base, head, tree, patchSha256: createHash("sha256").update(patch).digest("hex") };
+  verifyProofPatch(receipt, cwd);
+  assert.throws(() => verifyProofPatch({ ...receipt, tree: "b".repeat(40) }, cwd), /tree mismatch/);
+  assert.throws(() => verifyProofPatch({ ...receipt, patchSha256: "c".repeat(64) }, cwd), /digest mismatch/);
+});
+
+test("merging an interval counts each formerly incomparable pair once in the forecast", () => {
+  const diamond = [["p","a"],["p","b"],["a","z"],["b","z"]].map(([a,b]) => ({ ...edge(a+b,a,b), rel:"le" }));
+  const before = snapshot("one", diamond), after = snapshot("two", [...diamond, { ...edge("close","z","p"), rel:"le" }]);
+  const m = buildModel(before);
+  assert.equal(m.confirmedByBound(m.classOf.get("z"), m.classOf.get("p")), 1);
+  assert.equal(creditLedger([before, after], after, identity, {}).editions.two.pairs, 1);
 });
 
 test("superseded bibliographic evidence remains traceable and unrelated corrections are rejected", () => {
