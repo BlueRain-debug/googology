@@ -251,7 +251,7 @@ function boundConsequences(A, B, direction) {
 }
 function taskItem(t) {
   return el("li", {}, el("a", { href: t.href },
-    el("span", { class: "pair" }, nm(M.name(t.A)), sym(relSym(t)), nm(M.name(t.B))),
+    el("span", { class: "pair" }, nm(t.edge ? T(t.edge.lhs) : M.name(t.A)), sym(relSym(t)), nm(t.edge ? T(t.edge.rhs) : M.name(t.B))),
     status(t.kind, t.kind === "claimed" ? "Claimed" : "Not compared"),
     el("span", { class: "go" }, "Prove it →")),
     t.kind === "open" && Math.max(t.forward.count, t.reverse.count) > 1
@@ -269,6 +269,20 @@ const creditOf = (decl) => M.credits.decls[decl] || null;
 const credited = () => M.credits.people.length > 0;
 const personHref = (login) => `#/a/${enc(login)}`;
 const personLink = (login) => el("a", { class: "who", href: personHref(login) }, "@" + login);
+const researchPersonLink = (login) => M.byPerson.has(login.toLowerCase()) ? personLink(login)
+  : el("a", { href: "https://github.com/" + enc(login) }, "@" + login);
+function lemmaLink(decl) {
+  const h = M.lemmaOf.get(decl);
+  const url = M.edgeOf.has(decl) ? theoremHref(decl) : h && fileUrl(h);
+  return url ? el("a", { href: url }, el("code", {}, short(decl))) : el("code", {}, short(decl));
+}
+function creditedDecl(decl) {
+  const c = creditOf(decl);
+  return [lemmaLink(decl), c ? [" · ", personLink(c.by)] : null];
+}
+const researchCreditLink = (r) => el("li", {}, el("a", { href: r.page }, r.label),
+  r.status ? " · " + r.status : null, r.contributors.map((login) => [" · ", researchPersonLink(login)]),
+  r.agent ? " · " + r.agent + " (agent)" : null, r.authoredBy ? " · Recorded by " + r.authoredBy : null);
 const day = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const toolOf = (c) => [c.agent, c.model].filter(Boolean).join(" · ");
 const commitLink = (c) => el("a", { href: `${REPO}/commit/${c.commit}`, rel: "noopener" }, el("code", {}, c.commit.slice(0, 7)));
@@ -665,7 +679,7 @@ function homePage() {
   const { g, counts } = M;
   const proved = g.edges.filter((e) => e.status === "proved");
   const claimed = g.edges.filter((e) => e.status !== "proved");
-  const claimedTasks = M.claimedTasks, openTasks = M.topOpen(6);
+  const claimedTasks = M.declaredClaims, openTasks = M.topOpen(6);
   const pairs = counts.pairs, settled = counts.proved, todo = counts.claimed + counts.open;
   const big = isBig();
   let at = 0;
@@ -859,6 +873,33 @@ function versusList(C) {
   ];
 }
 
+// The source comparison is an editorial reading; its result belongs to the recorded fingerprint.
+function sourceReviewPanel(decl) {
+  const item = M.sourceReviews.get(decl);
+  if (!item) return null;
+  const { status: state, source, conventions, review } = item;
+  const labels = {
+    planned: "Planned definition · conventions to check",
+    pending: "Definition registered · source comparison pending",
+    checked: "Definition matches the cited source",
+    mismatch: "Discrepancy with the cited source",
+    stale: "Definition changed · compare it with the source again",
+    missing: "Previously reviewed definition is no longer registered",
+  };
+  const people = review ? [
+    ...review.contributors.map(researchPersonLink),
+    ...(review.agent ? [review.agent + " (agent)"] : []),
+  ] : [];
+  return sheet("Source comparison",
+    el("p", {}, el("strong", {}, labels[state])),
+    source ? el("p", {}, source.url ? el("a", { href: source.url, rel: "noopener" }, source.title) : source.title,
+      source.locator ? " · " + source.locator : null) : null,
+    conventions.length ? el("ul", {}, conventions.map((c) => el("li", {}, c))) : null,
+    review ? [el("p", {}, ["stale", "missing"].includes(state) ? `Earlier assessment (${review.outcome}): ` : null, review.note),
+      el("p", { class: "fine" }, people.map((p, i) => [i ? ", " : null, p]), " · ", review.date, " · ",
+        el("a", { href: review.evidence, rel: "noopener" }, "Review evidence"))] : null);
+}
+
 function numberPage(key) {
   const h = M.headShort.get(key);
   if (!h) return notFound(`There is no number called “${key}” in the register.`);
@@ -872,6 +913,7 @@ function numberPage(key) {
   const main = [];
   main.push(sheet("About", el("div", { class: "prose" }, h.doc ? prose(h.doc) : el("p", { class: "muted" }, "Nobody has written a description yet. It goes in the docstring of the definition."))));
   main.push(sheet("Definition", codeBlock(withoutDoc(h.code), { caption: `${h.file}:${h.line}`, href: fileUrl(h) })));
+  main.push(sourceReviewPanel(h.decl));
 
   if (!isFn && C) {
     main.push(sheet(isBig() ? `${h.title} and its closest neighbours` : `${h.title} against every other number`, versusList(C),
@@ -943,13 +985,44 @@ function researchSection() {
       el("td", {}, p.stages.filter((s) => !s.waitingFor.length && !s.complete).map((s) => s.title).join(", ") || "—"))))];
 }
 
+function handoffSummary(project) {
+  return sheet("Research handoffs",
+    project.handoffs.length ? el("ul", { class: "plain" }, project.handoffs.map((n) => el("li", {},
+      el("a", { href: n.page }, n.title), " · ", researchHandoffs.labels[n.outcome]))) : el("p", {}, "No handoff recorded yet."),
+    el("a", { class: "more", href: project.handoffIssue }, "Share findings in a GitHub issue →"));
+}
+
+function handoffPage(id) {
+  const project = M.research.find((p) => p.handoffs.some((n) => n.id === id));
+  if (!project) return notFound("There is no research handoff with that identifier.");
+  const n = project.handoffs.find((note) => note.id === id);
+  const stage = project.stages.find((s) => s.id === n.stage);
+  const link = (r) => el("a", { href: r.url, rel: "noopener" }, r.label);
+  const credits = n.contributors.map(researchPersonLink);
+  return { title: n.title + " · Googology", nav: "open", nodes: [
+    pageHead([el("a", { href: researchHref(project.name) }, nm(project.title)), stage.title], n.title, n.scope),
+    sheet(researchHandoffs.labels[n.outcome], el("p", {}, n.finding),
+      el("p", { class: "fine" }, "Recorded by ", n.authoredBy, " · ", n.date, credits.length ? [" · Contributors ", credits.map((c, i) => [i ? ", " : null, c])] : null)),
+    sheet("Method and evidence", el("p", {}, n.method),
+      n.searchScope ? el("p", {}, el("strong", {}, "Search scope. "), n.searchScope) : null,
+      n.witness ? el("p", {}, el("strong", {}, "Witness. "), n.witness) : null,
+      el("ul", {}, [n.origin, ...n.evidence, ...(n.verification ? [n.verification] : [])].map((r) => el("li", {}, link(r))))),
+    n.usedBy?.length ? sheet("Used in registered proofs", el("ul", {}, n.usedBy.map((d) => el("li", {},
+      el("a", { href: theoremHref(d) }, el("code", {}, d)))))) : null,
+    sheet("Next lemma at the time of this handoff", el("p", {}, n.nextLemma),
+      el("p", {}, el("a", { href: researchHref(project.name) }, "Current research stages and proof status")),
+      el("a", { class: "more", href: researchHandoffs.issueUrl(project.name, n.stage) }, "Report a follow-up on GitHub →")),
+  ] };
+}
+
 function researchPage(key) {
   const p = M.research.find((project) => project.name === key);
   if (!p) return notFound("There is no such research plan.");
   const titleOf = (id) => p.stages.find((stage) => stage.id === id).title;
   return { title: `${p.title} research plan · Googology`, nav: "open", nodes: [
     pageHead([el("a", { href: "#/open/research" }, "Research projects")], nm(p.title), null),
-    sheet("Source", el("a", { href: p.url, rel: "noopener" }, p.source)),
+    sourceReviewPanel("Googology." + key),
+    handoffSummary(p),
     ...p.stages.map((s) => sheet(s.title, el("p", {}, s.contribution),
       el("p", { class: "fine" }, el("strong", {}, stageLabel[s.status]), s.after.length ? " · Depends on " + s.after.map(titleOf).join(", ") : null,
         s.evidence ? [" · ", el("a", { href: s.evidence.href }, s.evidence.label)] : null),
@@ -988,11 +1061,15 @@ function functionSection() {
   if (F.functions < 2 && !F.growth.length) return null;
   const fnLink = (h) => el("a", { href: headHref(h.decl) }, nm(h.title));
   const values = (h) => M.valuesOfHead(h.decl).length;
-  const row = (t) => el("tr", {},
-    el("td", { class: "stmt" }, fnLink(t.f), " and ", fnLink(t.g)),
-    el("td", {}, t.state === "claimed" ? status("claimed", "Claimed") : status("open", "Open")),
-    el("td", {}, `${fmt(values(t.f))} and ${fmt(values(t.g))}`),
-    el("td", {}, copyButton(fnSkeleton(t.f, t.g), "Copy the statement")));
+  const row = (t) => {
+    const brief = M.briefs.functions(t.f, t.g);
+    return el("tr", {},
+      el("td", { class: "stmt" }, fnLink(t.f), " and ", fnLink(t.g)),
+      el("td", {}, t.state === "claimed" ? status("claimed", "Claimed") : status("open", "Open")),
+      el("td", {}, `${fmt(values(t.f))} and ${fmt(values(t.g))}`),
+      el("td", {}, copyButton(fnSkeleton(t.f, t.g), "Copy the statement"),
+        brief.examples.length || brief.lemmas.length ? el("details", {}, el("summary", {}, "Proof brief"), briefContents(brief)) : null));
+  };
   const growRow = (h) => el("tr", {}, el("td", { class: "stmt" }, fnLink(h)), el("td", {}, el("code", {}, `StrictMono ${short(h.decl)}`)), el("td", {}, copyButton(growthSkeleton(h), "Copy the statement")));
   const left = F.open + F.claimed;
   return [
@@ -1005,7 +1082,7 @@ function functionSection() {
 }
 
 function openPage(withId) {
-  const { counts, claimedTasks, floating } = M;
+  const { counts, declaredClaims: claimedTasks, floating } = M;
   const top = M.topOpen(300);
   const ranked = counts.open > top.length;
   const one = el("div");
@@ -1045,6 +1122,8 @@ function openPage(withId) {
       el("div", { class: "sheet open", style: "margin-bottom:8px" }, tag("With an agent"),
         el("p", {}, "This line is enough to start. The agent picks one of the comparisons below, proves it and prepares the pull request."),
         cmdLine(`Read ${JOIN} and follow it.`)),
+      M.briefs.worked().map((w) => el("p", { class: "fine" }, "Worked comparison: ",
+        el("a", { href: w.page }, nm(T(w.lhs)), " and ", nm(T(w.rhs))), ".")),
       C0 ? one : null,
       el("div", { id: "open-claims" }, sec("", `Claims waiting for a proof (${fmt(claimedTasks.length)})`, counts.claimed > claimedTasks.length
         ? `These comparisons have sources and await Lean proofs. Together these claims would settle ${count(counts.claimed, "pair")}.`
@@ -1088,6 +1167,26 @@ function pathList(first, steps, all) {
   return ol;
 }
 
+function briefContents(brief) {
+  const comparison = (s) => el("a", { href: s.page }, nm(T(s.lhs)), " " + s.relation + " ", nm(T(s.rhs)));
+  const theorem = (d) => el("a", { href: theoremHref(d) }, el("code", {}, short(d)));
+  return [
+    brief.routes?.length ? el("ul", { class: "plain" }, brief.routes.map((r) =>
+      el("li", {}, "Via ", nodeLink(M.byId.get(r.via)), r.conclusion.status === "proved" ? ", the proof gives " : ", the proposed route would give ",
+        comparison(r.conclusion), ".", el("ul", {}, r.steps.map((s) =>
+        el("li", {}, s.status === "proved" ? "Proved: " : "Would suffice: ", comparison(s))))))) : null,
+    brief.examples?.length ? el("p", {}, "Proved for these inputs: ", brief.examples.flatMap((s, i) => [i ? ", " : null, comparison(s)]),
+      ". A function comparison also needs a proof for every input above its threshold.") : null,
+    brief.relatedTheorems?.length ? el("p", { class: "fine" }, "Nearby theorems: ",
+      brief.relatedTheorems.flatMap((d, i) => [i ? ", " : null, theorem(d)])) : null,
+    brief.lemmas.length ? el("details", {}, el("summary", {}, "Lean lemmas used in these proofs"),
+      el("ul", { class: "plain" }, brief.lemmas.map((h) => el("li", {},
+        el(h.source ? "a" : "span", { href: h.source, rel: "noopener" }, el("code", {}, short(h.decl))),
+        el("div", { class: "fine" }, el("code", {}, h.type)),
+        el("div", { class: "fine" }, "Used by ", h.usedBy.flatMap((d, i) => [i ? ", " : null, theorem(d)])))))) : null,
+  ];
+}
+
 function pairPage(aId, bId) {
   const A = M.classOf.get(aId), B = M.classOf.get(bId);
   if (!A || !B || A === B) return notFound("There is no such pair of numbers in the register.");
@@ -1095,6 +1194,9 @@ function pairPage(aId, bId) {
   const a = A[0], b = B[0];
   const title = `${M.name(A)} ${info.sym} ${M.name(B)}`;
   const h1 = [nm(M.name(A)), sym(info.sym, info.state === "open" ? "open" : ""), nm(M.name(B))];
+  const brief = M.briefs.pair(A, B);
+  const briefPanel = brief.routes.length || brief.lemmas.length || brief.relatedTheorems.length
+    ? sheet(info.state === "proved" ? "How to reuse this proof" : "Proof brief", briefContents(brief)) : null;
   const numbers = sheet("The two numbers", el("dl", { class: "facts" },
     el("dt", {}, "First"), el("dd", {}, classNames(A)),
     el("dt", {}, "Second"), el("dd", {}, classNames(B))));
@@ -1109,10 +1211,11 @@ function pairPage(aId, bId) {
         el("div", { class: "detail" },
           el("div", { class: "col" },
             sheet(`Proof path: ${count(steps.length, "step")}`, pathList(info.lo[0].id, steps)),
+            briefPanel,
             sheet("Can it be said more directly?", el("p", {}, "This path is the shortest one through the theorems in the library. A direct theorem, or a sharper one (a strict “<” where the path only gives “≤”), is a welcome contribution."),
               el("a", { class: "more", href: "#/contribute" }, "How to contribute →"))),
           el("div", { class: "col side" }, numbers,
-            sheet("Theorems used", used.length ? el("ul", { class: "plain" }, used.map((d) => el("li", {}, el("a", { href: theoremHref(d) }, el("code", {}, short(d)))))) : el("p", { class: "muted" }, "None: both are numerals."))))],
+            sheet("Theorems used", used.length ? el("ul", { class: "plain" }, used.map((d) => el("li", {}, creditedDecl(d)))) : el("p", { class: "muted" }, "None: both are numerals."))))],
     };
   }
 
@@ -1137,6 +1240,7 @@ function pairPage(aId, bId) {
           : el("p", { class: "fine" }, "This follows from recorded claims, so no statement for it exists yet. Add the theorem above."))
     : sheet("The statement to prove, in one direction or the other", codeBlock(skeleton),
         el("p", { class: "fine" }, "Nobody has recorded which one is bigger. If it turns out the other way round, prove ", el("code", {}, `${leanExpr(hi)} < ${leanExpr(lo)}`), " instead. A theorem with ", el("code", {}, "≤"), " or ", el("code", {}, "="), " settles the pair as well.")));
+  if (briefPanel) main.push(briefPanel);
   if (!isClaim) main.push(sheet("Comparisons this proof could settle",
     boundConsequences(A, B, t.forward), boundConsequences(B, A, t.reverse),
     el("p", { class: "fine" }, "Each count includes this pair and uses only proved results. An equality gives both groups.")));
@@ -1218,10 +1322,24 @@ function theoremPage(key) {
   const derived = M.derivedOf(e.decl);
   const ends = [...new Set([e.lhs, e.rhs])].map((id) => M.byId.get(id)).filter(Boolean);
   const A = M.classOf.get(e.lhs), B = M.classOf.get(e.rhs);
-  const task = !isProved && A && B && A !== B ? M.task(A, B) : null;
+  const isNumericClaim = e.status === "claimed" && ["lt", "le", "eq"].includes(e.rel);
   const main = [];
   if (e.doc) main.push(sheet("In words", el("div", { class: "prose" }, prose(e.doc))));
   main.push(sheet(isProved ? "Statement and proof" : "Statement, with no proof yet", codeBlock(withoutDoc(e.code), { caption: `${e.file}:${e.line}`, href: fileUrl(e) })));
+  if (isProved) {
+    const support = M.credits.proofs[e.decl] || {};
+    const records = (ids) => (ids || []).map((id) => M.researchCredits.get(id)).filter(Boolean);
+    const sources = records(support.sourceReviews), handoffs = records(support.handoffs);
+    if (e.lemmas?.length) main.push(sheet("Lemmas used in the proof",
+      el("ul", { class: "plain" }, e.lemmas.map((d) => el("li", {}, creditedDecl(d))))));
+    if (sources.length) main.push(sheet("Source reviews of the definitions", el("ul", { class: "plain" }, sources.map(researchCreditLink))));
+    if (handoffs.length) main.push(sheet("Research acknowledged by this proof", el("ul", { class: "plain" }, handoffs.map(researchCreditLink))));
+  }
+  if (isNumericClaim) {
+    const brief = M.briefs.pair(A, B, e.rel);
+    if (brief.routes.length || brief.relatedTheorems.length || brief.lemmas.length)
+      main.push(sheet("Proof brief for this claim", briefContents(brief)));
+  }
   if (derived.length) {
     const { box, foot } = paged(derived, (d) => el("li", {}, nm(edgeText(d))), { step: 30, into: el("ul", { class: "plain" }) });
     main.push(sheet(`What follows from it (${fmt(derived.length)})`, box, foot));
@@ -1243,7 +1361,7 @@ function theoremPage(key) {
         [status(e.status), isProved && creditOf(e.decl) ? el("span", { class: "by" }, "Proved by ", personLink(creditOf(e.decl).by), toolOf(creditOf(e.decl)) ? ` with ${toolOf(creditOf(e.decl))}` : "", `, ${day(creditOf(e.decl).date)}`) : null]),
       isProved
         ? el("div", { class: "banner" }, el("strong", {}, "Checked by Lean. "), "The proof below compiles from the definitions with no ", el("code", {}, "sorry"), " and only the standard axioms.")
-        : el("div", { class: "banner claimed" }, el("strong", {}, "Not proved here. "), "This is a statement from the literature, kept with its source. ", task ? el("a", { href: task.href }, "Prove it →") : null),
+        : el("div", { class: "banner claimed" }, el("strong", {}, "Not proved here. "), "This is a statement from the literature, kept with its source. ", isNumericClaim && A !== B ? el("a", { href: M.pairHref(A, B) }, "Compare these numbers →") : null),
       el("div", { class: "detail" }, el("div", { class: "col" }, main), el("div", { class: "col side" }, side))],
   };
 }
@@ -1254,14 +1372,15 @@ function peoplePage() {
   const row = (p) => el("tr", {},
     el("td", { class: "stmt" }, el("a", { href: personHref(p.login) }, "@" + p.login)),
     el("td", { class: "fig" }, fmt(p.theorems)), el("td", { class: "fig" }, fmt(p.numbers)), el("td", { class: "fig" }, fmt(p.claims)),
+    el("td", { class: "fig" }, fmt(p.lemmas || 0)), el("td", { class: "fig" }, fmt((p.reviews || 0) + (p.handoffs || 0))),
     el("td", {}, p.last ? day(p.last) : ""));
   return {
     title: "People · Googology", nav: "people",
     nodes: [
       pageHead(null, "People", people.length
-        ? `${count(people.length, "person", "people")} so far. Every definition and every theorem carries the GitHub account that sent it.`
-        : "Every definition and every theorem carries the GitHub account that sent it."),
-      people.length ? sheet(null, table(["Contributor", "Theorems proved", "Numbers defined", "Claims recorded", "Last contribution"], people, row, 50)) : el("p", { class: "empty" }, "The record of who added what has not been built for this copy of the site."),
+        ? `${count(people.length, "person", "people")} so far. Follow contributions to definitions, proofs, source reviews and research handoffs.`
+        : "Follow contributions to definitions, proofs, source reviews and research handoffs."),
+      people.length ? sheet(null, table(["Contributor", "Theorems proved", "Numbers defined", "Claims recorded", "Supporting lemmas", "Reviews and handoffs", "Last contribution"], people, row, 50)) : el("p", { class: "empty" }, "The record of who added what has not been built for this copy of the site."),
       el("div", { class: "cols", style: "margin-top:20px" },
         el("section", { class: "sheet open" }, tag("Your line goes here"),
           el("h3", {}, people.length === 1 ? "Be the second name on this page." : "Add your name to this page."),
@@ -1270,19 +1389,21 @@ function peoplePage() {
         sheet("How credit works",
           el("p", {}, "A definition or a theorem is credited to the GitHub account that wrote the commit in which it first appears. A claim that is proved later keeps both names: who recorded it and who proved it."),
           el("p", {}, "The agent and the model are taken from the ", el("code", {}, "Agent:"), " and ", el("code", {}, "Model:"), " lines of the pull request."),
-          el("p", {}, "There are no points. The figures are counts of what is in the library, and anyone can recount them from the git history.")))],
+          el("p", {}, "Each supporting lemma is counted once. Proofs link to the lemmas they use. Source reviews and handoffs name their contributors and link to the evidence.")))],
   };
 }
 
 function personPage(login) {
   const p = M.credits.people.find((x) => x.login.toLowerCase() === String(login).toLowerCase());
-  if (!p) return notFound(`Nobody called “${login}” has a definition or a theorem here yet.`);
-  const mine = M.byPerson.get(p.login);
-  const parts = [p.theorems ? count(p.theorems, "theorem") + " proved" : null, p.numbers ? count(p.numbers, "number") + " defined" : null, p.claims ? count(p.claims, "claim") + " recorded" : null].filter(Boolean);
+  if (!p) return notFound(`Nobody called “${login}” has a recorded contribution here yet.`);
+  const mine = M.byPerson.get(p.login.toLowerCase());
+  const parts = [p.theorems ? count(p.theorems, "theorem") + " proved" : null, p.numbers ? count(p.numbers, "number") + " defined" : null, p.claims ? count(p.claims, "claim") + " recorded" : null,
+    p.lemmas ? count(p.lemmas, "supporting lemma") : null, p.reviews ? count(p.reviews, "source review") : null,
+    p.handoffs ? count(p.handoffs, "research handoff") : null].filter(Boolean);
   const said = parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1] : parts[0] || "nothing yet";
   const url = `${location.origin}/${personHref(p.login)}`;
-  const post = `${p.theorems ? `${count(p.theorems, "comparison")} of large numbers proved in Lean` : `${count(p.numbers, "large number")} defined in Lean`} on Googology, checked by a proof checker and not by a person. ${url}`;
-  const tools = [...new Set([...mine.theorems, ...mine.numbers.map((h) => ({ decl: h.decl }))].map((x) => toolOf(creditOf(x.decl) || {})).filter(Boolean))];
+  const post = `My contributions to Googology include ${said}. ${url}`;
+  const tools = [...new Set([...mine.theorems, ...mine.numbers, ...mine.lemmas].map((x) => toolOf(creditOf(x.decl) || {})).filter(Boolean))];
   return {
     title: `@${p.login} · Googology`, nav: "people",
     nodes: [
@@ -1290,13 +1411,15 @@ function personPage(login) {
         [el("a", { href: `https://github.com/${enc(p.login)}`, rel: "noopener" }, "GitHub profile"), tools.length ? el("span", { class: "by" }, "With " + tools.slice(0, 3).join(", ")) : null]),
       el("div", { class: "detail" },
         el("div", { class: "col" },
-          sheet(`Theorems proved (${fmt(mine.theorems.length)})`, mine.theorems.length ? edgeTable(mine.theorems) : el("p", { class: "empty" }, "None yet.")),
+          mine.theorems.length ? sheet(`Theorems proved (${fmt(mine.theorems.length)})`, edgeTable(mine.theorems)) : null,
+          mine.lemmas.length ? sheet("Supporting lemmas", el("ul", { class: "plain" }, mine.lemmas.map((h) => el("li", {}, lemmaLink(h.decl))))) : null,
+          mine.records.length ? sheet("Source reviews and research handoffs", el("ul", { class: "plain" }, mine.records.map(researchCreditLink))) : null,
           mine.numbers.length ? sheet(`Numbers defined (${fmt(mine.numbers.length)})`, table(["Number", "Where it stands", "Theorems", "Open"], mine.numbers, numberRow, 30)) : null,
           mine.claims.length ? sheet(`Claims recorded (${fmt(mine.claims.length)})`, edgeTable(mine.claims)) : null),
         el("div", { class: "col side" },
           sheet("Share", el("p", {}, post), el("div", { class: "actions", style: "margin-top:12px" }, Object.assign(copyButton(post, "Copy"), { className: "btn small" }),
             el("a", { class: "btn ghost small", href: `https://x.com/intent/post?text=${encodeURIComponent(post)}`, rel: "noopener" }, "Post on X"))),
-          sheet("Verify it", el("p", {}, "These counts are read from the git history of the library. Clone it and recount: ", el("code", {}, "node scripts/credits.mjs"), "."))))],
+          sheet("Verify it", el("p", {}, "These counts use the Git history and the contributors listed in research records. Rebuild them with ", el("code", {}, "node scripts/credits.mjs"), "."))))],
   };
 }
 
@@ -1375,7 +1498,8 @@ function setupSearch() {
   const index = () => {
     items = [];
     for (const h of M.g.heads) items.push({ type: h.kind === "fn" ? "Function" : "Number", title: h.title, sub: short(h.decl), href: headHref(h.decl), hay: fold(`${h.title} ${h.decl} ${plain(h.doc)}`) });
-    for (const p of M.credits.people) items.push({ type: "Person", title: "@" + p.login, sub: count(p.theorems, "theorem"), href: personHref(p.login), hay: fold(p.login) });
+    for (const p of M.credits.people) items.push({ type: "Person", title: "@" + p.login, sub: count(p.theorems + p.numbers + p.claims + (p.lemmas || 0) + (p.reviews || 0) + (p.handoffs || 0), "contribution"), href: personHref(p.login), hay: fold(p.login) });
+    for (const p of M.research) for (const n of p.handoffs) items.push({ type: "Handoff", title: n.title, sub: p.title, href: n.page, hay: fold(p.title + " " + n.title + " " + n.finding) });
     for (const p of M.research) items.push({ type: "Research", title: p.title, sub: "research plan", href: researchHref(p.name), hay: fold(p.title + " research " + p.name) });
     for (const w of M.wanted) items.push({ type: "Wanted", title: w.title, sub: "no definition yet", href: "#/open/wanted", hay: fold(`${w.title} ${w.name} ${w.about}`) });
     for (const f of M.families) items.push({ type: "Family", title: f.title, sub: f.key, href: `#/numbers/${enc(f.key)}`, hay: fold(`${f.title} ${f.module} ${plain(f.about)}`) });
@@ -1434,6 +1558,7 @@ function route() {
   else if (page === "numbers") view = numbersPage(a);
   else if (page === "n" && a) view = numberPage(a);
   else if (page === "research" && a) view = researchPage(a);
+  else if (page === "handoff" && a) view = handoffPage(a);
   else if (page === "scale" || page === "map" || page === "ladder") view = page === "scale" ? scalePage(a, b) : scalePage();
   else if (page === "open" && a === "with" && b) view = openPage(b);
   else if (page === "open" && !b && ["claims", "places", "pairs", "functions", "wanted", "research"].includes(a)) view = { ...openPage(), anchor: "open-" + a };
@@ -1474,27 +1599,38 @@ const extra = (file) => (GRAPH === "graph.json" ? fetch(file).then((r) => (r.ok 
 setupTheme();
 Promise.all([
   fetch(GRAPH).then((r) => { if (!r.ok) throw new Error(`${GRAPH} could not be read (${r.status})`); return r.json(); }),
-  extra("credits.json"), extra("wanted.json")])
-  .then(([g, credits, wanted]) => {
+  extra("credits.json"), extra("wanted.json"), extra("source-reviews.json"), extra("handoffs.json")])
+  .then(([g, credits, wanted, sourceReviews, handoffs]) => {
     M = buildModel(g);
+    M.briefs = proofBriefs(M);
     if (g.revision) {
       document.getElementById("source-version").append(" Source revision ",
         el("a", { href: `${REPO}/commit/${g.revision}` }, g.revision.slice(0, 10)), ".");
     }
     if (credits && credits.revision !== g.revision) credits = null;
-    M.credits = { people: (credits && credits.people) || [], decls: (credits && credits.decls) || {} };
+    M.credits = { people: credits?.people || [], decls: credits?.decls || {}, proofs: credits?.proofs || {} };
+    M.researchCredits = new Map((credits?.records || []).map((r) => [r.id, r]));
+    M.lemmaOf = new Map((g.lemmas || []).map((h) => [h.decl, h]));
     const defined = new Set(g.heads.map((h) => short(h.decl)));
     const listed = wanted?.wanted || [];
+    M.sourceReviews = new Map(sourceReviewStates(g.heads, listed, sourceReviews?.records || []).map((r) => [r.decl, r]));
     M.wanted = listed.filter((w) => !defined.has(w.name));
-    M.research = researchProjects(M, listed);
-    M.byPerson = new Map(M.credits.people.map((p) => [p.login, { theorems: [], numbers: [], claims: [] }]));
-    const give = (login, field, x) => { const b = M.byPerson.get(login); if (b) b[field].push(x); };
+    M.research = researchHandoffs.attach(researchProjects(M, listed), handoffs || [], g.revision);
+    M.byPerson = new Map(M.credits.people.map((p) => [p.login.toLowerCase(), { theorems: [], numbers: [], claims: [], lemmas: [], records: [] }]));
+    const give = (login, field, x) => { const b = M.byPerson.get(login.toLowerCase()); if (b) b[field].push(x); };
     for (const h of g.heads) { const c = M.credits.decls[h.decl]; if (c) give(c.by, "numbers", h); }
     for (const e of g.edges) {
       const c = M.credits.decls[e.decl];
       if (!c) continue;
       give(c.by, c.role === "proved" ? "theorems" : "claims", e);
       if (c.recorded) give(c.recorded.by, "claims", e);
+    }
+    for (const h of M.lemmaOf.values()) {
+      const c = creditOf(h.decl);
+      if (c?.role === "lemma") give(c.by, "lemmas", h);
+    }
+    for (const r of M.researchCredits.values()) {
+      for (const login of new Set(r.contributors.map((x) => x.toLowerCase()))) give(login, "records", r);
     }
     M.latest = g.edges.filter((e) => e.status === "proved" && M.credits.decls[e.decl]).map((e) => ({ e, c: M.credits.decls[e.decl] })).sort((x, y) => (x.c.date < y.c.date ? 1 : x.c.date > y.c.date ? -1 : 0));
     M.headShort = new Map(g.heads.map((h) => [short(h.decl), h]));

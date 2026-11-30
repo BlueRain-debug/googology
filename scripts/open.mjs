@@ -15,18 +15,21 @@ const M = buildModel(JSON.parse(readFileSync(join(site, "graph.json"), "utf8")))
 
 const LIMIT = 300;
 const SITE = "https://googology.org/";
+const { proofBriefs } = createRequire(import.meta.url)(join(site, "briefs.js"));
+const briefs = proofBriefs(M, SITE);
 const short = (decl) => decl.replace(/^Googology\./, "");
 const lean = (n) => (n.lit != null ? `(${n.title} : ℕ∞)` : n.natArg != null ? `${short(n.head)} ${n.natArg}` : short(n.head));
 const name = (n) => (n.lit != null ? n.title : n.natArg != null ? `${short(n.head)}_${n.natArg}` : short(n.head));
 const side = (C) => ({ id: C[0].id, title: C[0].title, lean: lean(C[0]), equalTo: C.slice(1).map((n) => n.title) });
 
-// Only declarations have their own statement and source. A pair may also be inferred
-// from a claimed function theorem; its comparison page shows that path.
-const claims = M.claimedTasks.flatMap((t) => t.claims.map((e) => ({
-  theorem: e.decl,
-  statement: `${M.byId.get(e.lhs).title} ${e.rel === "lt" ? "<" : e.rel === "eq" ? "=" : "≤"} ${M.byId.get(e.rhs).title}`,
-  source: e.source, file: e.file, line: e.line, code: e.code, page: SITE + t.href,
-})));
+// Each claim links to its exact Lean statement, including stronger claims about a
+// pair already known to be weakly ordered.
+const claims = M.declaredClaims.map(({ edge, A, B, href }) => ({
+  theorem: edge.decl,
+  statement: `${M.byId.get(edge.lhs).title} ${{ lt: "<", eq: "=", le: "≤" }[edge.rel]} ${M.byId.get(edge.rhs).title}`,
+  source: edge.source, file: edge.file, line: edge.line, code: edge.code, page: SITE + href,
+  pairPage: A === B ? null : SITE + M.pairHref(A, B), brief: briefs.pair(A, B, edge.rel),
+}));
 
 const impact = (direction) => ({
   openPairsSettled: direction.count,
@@ -39,6 +42,7 @@ const open = M.topOpen(LIMIT).map((t) => {
   const [a, b] = [t.A[0], t.B[0]];
   return {
     a: side(t.A), b: side(t.B),
+    brief: briefs.pair(t.A, t.B),
     impact: { ifALeB: impact(t.forward), ifBLeA: impact(t.reverse) },
     // The direction is not known. Prove this, or the same with the two sides exchanged.
     skeleton: `@[googol_edge]\ntheorem ${name(a)}_lt_${name(b)} : ${lean(a)} < ${lean(b)} := by\n  sorry`,
@@ -60,7 +64,7 @@ const functions = {
   // Which one is below, and from which argument on, is not known. Correct the direction and the
   // threshold, or use Fn.LeAffine N a b f g when the comparison needs a shift of the argument.
   open: F.list.map((t) => ({
-    f: fn(t.f), g: fn(t.g), state: t.state,
+    f: fn(t.f), g: fn(t.g), state: t.state, brief: briefs.functions(t.f, t.g),
     skeleton: `@[googol_edge]\ntheorem ${short(t.f.decl)}_le_${short(t.g.decl)} : Fn.LeFrom 0 ${short(t.f.decl)} ${short(t.g.decl)} := by\n  sorry`,
   })),
   notProvedIncreasing: F.growth.map((h) => ({ ...fn(h), skeleton: `@[googol_edge]\ntheorem ${short(h.decl)}_strictMono : StrictMono ${short(h.decl)} := by\n  sorry` })),
@@ -70,9 +74,16 @@ const functions = {
 // the ones that have a definition by now.
 const defined = new Set(M.g.heads.map((h) => short(h.decl)));
 const listed = JSON.parse(readFileSync(join(site, "wanted.json"), "utf8")).wanted;
+const { sourceReviewStates } = createRequire(import.meta.url)(join(site, "source-review.js"));
+const sourceRows = JSON.parse(readFileSync(join(site, "source-reviews.json"), "utf8")).records;
+const sourceReviews = sourceReviewStates(M.g.heads, listed, sourceRows);
 const { researchProjects } = createRequire(import.meta.url)(join(site, "research.js"));
-const research = researchProjects(M, listed).map((project) => ({
-  ...project, page: SITE + "#/research/" + encodeURIComponent(project.name),
+const handoffData = JSON.parse(readFileSync(join(site, "handoffs.json"), "utf8"));
+const handoffs = createRequire(import.meta.url)(join(site, "handoffs.js"));
+const research = handoffs.attach(researchProjects(M, listed), handoffData, M.g.revision).map((project) => ({
+  ...project,
+  handoffs: project.handoffs.map((n) => ({ ...n, page: SITE + n.page })),
+  page: SITE + "#/research/" + encodeURIComponent(project.name),
   stages: project.stages.map((stage) => ({ ...stage,
     evidence: stage.evidence ? { ...stage.evidence, href: new URL(stage.evidence.href, SITE).href } : null,
   })),
@@ -88,8 +99,10 @@ const out = {
   claims,
   open,
   openListed: open.length,
+  workedExamples: briefs.worked(),
   functions,
   research,
+  sourceReviews,
   finiteness: M.g.heads.map((h) => {
     const e = M.finiteOf(h.decl);
     return { decl: h.decl, statement: h.kind === "fn" ? `Fn.AllFinite ${short(h.decl)}` : `${short(h.decl)} ≠ ⊤`,

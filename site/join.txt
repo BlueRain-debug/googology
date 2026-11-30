@@ -33,12 +33,20 @@ Repository: https://github.com/yhay81/googology
      sides if it is the other one. In "impact", "ifALeB" and "ifBLeA" group the open
      pairs settled by one bound or its reverse. Each count includes the proposed pair;
      up to six other consequences are listed. Look in existing proofs for a stronger
-     intermediate bound that could settle the group. Only the first few hundred
+     intermediate bound that could settle the group. In the "brief", each route uses
+     an intermediate number: reuse its proved leg and try to establish the "to-prove"
+     leg. The lemmas include their Lean types, source locations and the checked proofs
+     that used them. "workedExamples" shows a complete route through Graham's first
+     term. Only the first few hundred
      candidates are listed, ordered by the smaller gain. "counts" has the totals.
    In "known", a bound's "relation" reads from the subject to the bound: "≥" allows
    equality, ">" is strict. Open its "page" for the proof path or look up its
    "theorems" in graph.json. The strict name lists "biggerThan" and "smallerThan"
    omit bounds where the proof permits equality.
+   Read "sourceReviews" for the original passage, the conventions affecting a value and
+   the assessment of the definition's current meaning. A stale review describes an
+   earlier definition. An agent reviewing a source records its tool name explicitly.
+   The Decker entry in site/source-reviews.json is a complete example.
    For the Lean source of a definition, read the file under Googology/Catalog, or
    "heads" in site/graph.json ("code"). graph.json holds the definitions and the
    theorems; it does not list what follows from them, and open.json does.
@@ -53,6 +61,11 @@ Repository: https://github.com/yhay81/googology
      definition is already present. Select a stage with complete=false and no
      waitingFor dependencies. Read its contribution and primary source. Send the
      model, definition or proof as its own PR; link the stage in the description.
+     Read that project's "handoffs" before starting. Check each note's scope, method,
+     finding and evidence. A counterexample concerns its named claim; a failed method
+     or an inconclusive computation leaves the question open. Follow the nextLemma
+     or use handoffIssue to draft a report of another approach.
+     Credit handoff IDs that helped your proof in the PR.
    - "finiteness" lists certificates for registered definitions. "unregistered"
      means no dedicated certificate is registered for that definition.
    Say which task you took.

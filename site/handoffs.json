@@ -1,0 +1,43 @@
+[
+  {
+    "id": "tree-one-colour-model",
+    "title": "A first lemma for TREE(1)",
+    "project": "tree",
+    "stage": "model",
+    "date": "2026-11-30",
+    "outcome": "source-review",
+    "authoredBy": "Codex",
+    "contributors": [],
+    "scope": "The one-colour case of Friedman's labelled-tree definition, using nonempty finite rooted trees and one-based sequence positions.",
+    "method": "Read the definitions of TR[k] in FOM 272 and TREE[k] in FOM 273. Inspect the supremum lemmas already in the Lean library.",
+    "finding": "The first tree can have only one vertex. With one colour, mapping that vertex to the root of any later tree preserves its label and binary infima. This gives a short route to TREE(1) = 1 once the tree model is in Lean. The library already supplies supOf_eq to turn an attainable maximum length into the value of a supremum.",
+    "origin": { "label": "TREE research plan when this handoff was written", "url": "https://github.com/yhay81/googology/blob/29406e8818b831f3cf9527f2bab37e279faadb76/site/wanted.json#L49-L56" },
+    "evidence": [
+      { "label": "Friedman, FOM 272, definition of TR[k]", "url": "https://fomarchive.ugent.be/2006-March/010260.html" },
+      { "label": "Friedman, FOM 273, definition of TREE[k]", "url": "https://fomarchive.ugent.be/2006-March/010279.html" },
+      { "label": "Checked Lean declarations le_supOf, supOf_le and supOf_eq", "url": "https://github.com/yhay81/googology/blob/29406e8818b831f3cf9527f2bab37e279faadb76/Googology/Graph/Basic.lean#L30-L40" }
+    ],
+    "nextLemma": "Prove in Lean that a single vertex embeds into every nonempty tree with the same sole label. Exhibit the singleton sequence and use supOf_eq to obtain TREE(1) = 1."
+  },
+  {
+    "id": "tree-two-colour-witness",
+    "title": "Three trees for two colours",
+    "project": "tree",
+    "stage": "model",
+    "date": "2026-11-30",
+    "outcome": "counterexample",
+    "authoredBy": "Codex",
+    "contributors": [],
+    "scope": "The value TREE[2] = 2 printed immediately after the definition in Friedman's FOM 273, using its one-based sizes and injective, label-preserving embeddings.",
+    "method": "Exhibit a length-three sequence and check every ordered pair of positions for an injective, label-preserving map. Such a map is necessary for any admissible embedding.",
+    "witness": "T₁ is a red singleton. T₂ is a root and one child, both blue. T₃ is a blue singleton.",
+    "witnessData": { "rootedChains": [["red"], ["blue", "blue"], ["blue"]] },
+    "finding": "The sizes 1, 2 and 1 fit positions 1, 2 and 3. No later tree has a red vertex for T₁, and there is no injection from the two vertices of T₂ into the one vertex of T₃. The sequence establishes TREE(2) ≥ 3 under the stated convention. An exact value requires a separate upper bound.",
+    "origin": { "label": "Friedman, FOM 273, definition and the following two values", "url": "https://fomarchive.ugent.be/2006-March/010279.html" },
+    "evidence": [
+      { "label": "Original labelled-tree and embedding convention", "url": "https://fomarchive.ugent.be/2006-March/010260.html" }
+    ],
+    "verification": { "label": "Exhaustive finite witness check in the site tests", "url": "https://github.com/yhay81/googology/blob/main/scripts/handoffs.test.mjs" },
+    "nextLemma": "Translate these three trees into the accepted Lean model and prove 3 ≤ TREE(2) using le_supOf. An exact value also needs a separate upper bound."
+  }
+]

@@ -17,7 +17,7 @@ in the browser. The one consequence checked here is that the edges do not contra
 and that takes time linear in the size of the graph.
 -/
 
-open Lean
+open Lean Meta
 
 namespace Googology.Graph
 
@@ -233,6 +233,14 @@ def meaningOf (env : Environment) (c : Name) : StateM (Std.HashMap Name Said) St
   let sorted := parts.qsort fun a b => a.1 < b.1
   return toString (sorted.foldl (fun h p => mixHash h p.2) 7)
 
+/-- Named theorems of this library that actually occur in a proof term. Synthetic
+compiler declarations and theorems of dependencies do not make useful reading suggestions. -/
+def proofLemmas (env : Environment) (decl : Name) : Array Name := Id.run do
+  let some (.thmInfo thm) := env.find? decl | return #[]
+  let names := thm.value.getUsedConstants.filter fun c =>
+    !c.isInternal && isOurs env c && (env.find? c).any fun info => info matches .thmInfo _
+  return names.qsort (fun a b => Name.quickCmp a b == .lt)
+
 /-- The graph, and what the checker needs to know about it. -/
 structure Built where
   json : Json
@@ -256,6 +264,7 @@ def build : CoreM Built := do
   let mut states : Array (EdgeDecl × String × Array Name) := #[]
   let mut numEdges : Array NumEdge := #[]
   let mut fnEdges : Array (EdgeDecl × Bool) := #[]
+  let mut lemmaNames : NameSet := {}
   for e in edgeDecls do
     let axioms ← collectAxioms e.decl
     let status := edgeStatus axioms
@@ -265,7 +274,10 @@ def build : CoreM Built := do
     sources := sources'
     let (meaning, said') := (meaningOf env e.decl).run said
     said := said'
+    let lemmas := if proved then proofLemmas env e.decl else #[]
+    lemmaNames := lemmas.foldl (·.insert ·) lemmaNames
     declared := declared.push <| Json.mkObj <| [
+      ("lemmas", toJson lemmas),
       ("decl", toJson e.decl), ("rel", e.rel), ("params", toJson e.params),
       ("lhs", e.lhs.id), ("rhs", e.rhs.id), ("status", status), ("meaning", meaning),
       ("source", match e.source with | some s => Json.str s | none => Json.null),
@@ -351,8 +363,17 @@ def build : CoreM Built := do
       | none => Json.null
     families := families.push <| Json.mkObj [
       ("module", toJson mod), ("file", mod.toString.replace "." "/" ++ ".lean"), ("doc", doc)]
+  let mut lemmas : Array Json := #[]
+  for lemmaName in lemmaNames.toArray do
+    let (info, sources') ← (declInfo lemmaName).run sources
+    sources := sources'
+    let some c := env.find? lemmaName | continue
+    let type ← MetaM.run' do return (← ppExpr c.type).pretty
+    lemmas := lemmas.push <| Json.mkObj <| [("decl", toJson lemmaName), ("type", type)] ++
+      info.filter fun (k, _) => k != "code"
   let json := Json.mkObj [
     ("lean", Lean.versionString),
+    ("lemmas", toJson lemmas),
     ("families", toJson families),
     ("heads", toJson heads),
     ("nodes", toJson (nodes.map (·.toJson titles))),

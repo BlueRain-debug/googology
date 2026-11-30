@@ -1,0 +1,63 @@
+name: Research handoff
+description: Leave a source check, a tested approach or a counterexample for the next contributor.
+title: "Research handoff: "
+body:
+  - type: input
+    id: project
+    attributes:
+      label: Research project
+      description: Give the project ID or link its research plan.
+      placeholder: tree
+    validations:
+      required: true
+  - type: input
+    id: stage
+    attributes:
+      label: Stage
+      placeholder: "model, definition, finite or comparison"
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: Outcome
+      options:
+        - Source review
+        - Failed method
+        - Inconclusive computation
+        - Counterexample to a specific claim
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Exact claim and conventions
+      description: Identify the statement, assumptions and version that you investigated.
+    validations:
+      required: true
+  - type: textarea
+    id: method
+    attributes:
+      label: Method and result
+      description: For a failed method, identify the step that breaks. For a computation, give the searched range and stopping condition. For a counterexample, give the concrete witness and a check showing it meets the assumptions and falsifies the conclusion.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence and reproduction
+      description: Link the original source, an earlier issue or a commit with the Lean declaration or reproducible check. Identify the relevant passage, command or proof.
+    validations:
+      required: true
+  - type: textarea
+    id: next
+    attributes:
+      label: Next lemma or check
+      description: What precise result would let another person continue?
+    validations:
+      required: true
+  - type: input
+    id: credit
+    attributes:
+      label: Attribution
+      description: Name the authors, any agent used, and the contributors' GitHub logins. Identify the evidence for each attribution.

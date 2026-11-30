@@ -124,6 +124,44 @@ in `ℕ∞` can be submitted before its finiteness proof. Use `@[googol_edge]` o
 independently once the definition is present. The plan remains accessible after that definition
 leaves the wanted list.
 
+### Compare a definition with its source
+
+Read the original passage and the Lean definition, including any notation it uses. A useful
+comparison names the edition or page, identifies the conventions that affect the value, and
+says which Lean clauses implement them. Research plans can record these conventions while the
+definition is still being written.
+
+Add or update the declaration’s entry in `site/source-reviews.json`. The Decker entry shows the
+format. `source` identifies the work and passage; `conventions` lists what to compare. For a
+completed comparison include a `review` with the current `meaning` string from the head in
+`site/graph.json`, the date, the outcome (`checked` or `mismatch`), a short explanation and an
+`evidence` URL that readers can revisit (such as the reviewed lines at a fixed commit). List
+human reviewers by GitHub login in `contributors`. Identify any reviewing tool in `agent`;
+a review performed solely by an agent has an empty contributor list. A maintainer reads the record
+before merging. Git keeps earlier assessments. If a definition or a local definition it uses
+changes, the site marks the previous assessment for review. Recheck the source before updating
+the fingerprint.
+
+The current status is shown on each number or research page and in `open.json` under
+`sourceReviews`. A source comparison concerns the meaning of a definition. Proofs of comparisons
+and finiteness have their own Lean evidence.
+
+### Leave a handoff
+
+Open **Share findings** on a research plan. The GitHub issue draft carries the project ID.
+Record the exact claim, conventions, method, evidence, authors and next lemma. A failed
+method identifies the step that broke. An inconclusive computation specifies its search
+range and stopping condition. A counterexample supplies a witness meeting every hypothesis
+and a check that it falsifies the stated conclusion.
+
+A maintainer can include the report in `site/handoffs.json` with its issue as `origin`.
+A checked-in source review can link its original passage or commit directly. Each record
+has a stable `<project>-<slug>` ID, a project and stage, author and date, evidence links
+and a `nextLemma`. Use `contributors` for credited GitHub logins and `authoredBy` for the
+actual author or agent. When a proof credits a handoff, include its full registered
+theorem name in `usedBy` and link that acknowledgement in the evidence. A handoff appears
+on the research page and in `open.json`; Lean checks theorems through the usual proof PR.
+
 ### A claim
 
 A comparison that a paper or a wiki states, and that is not proved here, goes under
@@ -180,6 +218,16 @@ site shows it on every theorem, on the *People* page and on a page per contribut
 (`https://googology.org/#/a/<login>`). The agent and model come from the `Agent:` and `Model:`
 lines. People are named by GitHub login only. There are no points: the figures are counts of what
 is in the library.
+
+The theorem page links the named project lemmas used directly by its Lean proof to their authors
+and source code. Supporting lemmas are counted once per declaration. A comparison obtained by
+chaining several theorems links each step to its author.
+
+Put the GitHub logins of participants in the `contributors` field of a source review or research
+handoff. For work performed solely by an agent, leave that list empty and name the agent in the
+record. If a proof builds on a handoff, add its fully qualified theorem name to the note's
+`usedBy` list. The proof then links back to the note. Reviews of the definitions at either end
+are shown separately with their current status and evidence.
 
 ## Verify it yourself
 

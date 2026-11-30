@@ -1,0 +1,50 @@
+{
+  "records": [
+    {
+      "decl": "Googology.decker",
+      "source": {
+        "title": "Jonathan Bowers, Infinity Scrapers",
+        "url": "https://www.polytope.net/hedrondude/scrapers.htm",
+        "locator": "The Giggol Group, entry for Decker"
+      },
+      "conventions": [
+        "Bowers writes {10,10,2} as base ten tetrated to height ten."
+      ],
+      "review": {
+        "outcome": "checked",
+        "meaning": "7914808888937307061",
+        "contributors": [],
+        "agent": "Codex",
+        "date": "2026-11-30",
+        "evidence": "https://github.com/yhay81/googology/blob/29406e8818b831f3cf9527f2bab37e279faadb76/Googology/Catalog/Bowers.lean#L15-L19",
+        "note": "The definition uses arrow 10 2 10. In the imported arrow recursion the tower of height zero is 1, and arrow_ten_two_succ raises 10 to the previous tower at each step. Height ten therefore gives exactly the ten tens in Bowers’s entry."
+      }
+    },
+    {
+      "decl": "Googology.tree",
+      "source": {
+        "title": "Harvey Friedman, FOM 273: Sigma01/optimal/size (28 March 2006)",
+        "url": "https://fomarchive.ugent.be/2006-March/010279.html",
+        "locator": "Definition of TREE[k], immediately after the discussion of the size of the number"
+      },
+      "conventions": [
+        "Use finite rooted trees whose vertices carry labels drawn from k possible labels. Count the length of a sequence, with at most i vertices in tree i and the first index equal to 1.",
+        "A forbidden pair consists of an earlier tree embedding in a later one through an injection that preserves vertex labels and binary infima (lowest common ancestors).",
+        "Check the size convention against an explicit two-label example. Immediately after the definition the post prints TREE[2] = 2, yet a red singleton, a two-vertex all-blue chain and a blue singleton form an admissible sequence of length 3 under the stated rule."
+      ]
+    },
+    {
+      "decl": "Googology.rayo",
+      "source": {
+        "title": "Agustín Rayo, Big Number Duel (26 January 2007)",
+        "url": "https://web.mit.edu/arayo/www/bignums.html",
+        "locator": "Section 2, formal winning entry following the definition of Sat, and the final note on its interpretation"
+      },
+      "conventions": [
+        "Use the strict symbol limit in the formal entry: fewer than a googol. The preceding informal description allows equality.",
+        "The naming formula is first-order set theory with x₁ as its only free variable. Some satisfying assignment must assign it the finite number m, and every satisfying assignment must give it the same m.",
+        "The final entry uses a second-order satisfaction relation under the interpretation specified by Rayo. A Lean model must document how its formula coding, symbol count and interpretation correspond to that entry."
+      ]
+    }
+  ]
+}

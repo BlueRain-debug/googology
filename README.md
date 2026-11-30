@@ -124,9 +124,12 @@ python3 -m http.server 8765 --directory site
 
 `build-site.sh` builds the library and writes `site/graph.json`, and from it `site/open.json`: what
 is left to do, as a list of tasks for agents (the comparisons of numbers and of functions that no
-proof settles, and the numbers of `site/wanted.json` that have no definition yet). It also writes `site/credits.json`: who added
-each definition and theorem, read from the git history, by GitHub login. The three files are
-generated and are not kept in the repository. `site/wanted.json` is written by hand and is.
+proof settles, and the numbers of `site/wanted.json` that have no definition yet). It also writes
+`site/credits.json`, which links each proof to its author's GitHub account, the local lemmas it uses,
+source checks on its definitions and acknowledged research handoffs. Git history identifies
+declaration authors. Reviewers and handoff contributors are named in their records.
+The three generated indexes use the same revision. The repository tracks the research inputs in
+`site/wanted.json`, `site/source-reviews.json` and `site/handoffs.json`.
 
 ### Many numbers
 
@@ -144,6 +147,12 @@ The site is laid out so that every page stays the same size however many numbers
   groups the currently open comparisons that would follow in each direction, including the pair
   itself, with up to six further examples. Candidates are ranked by the smaller of the two exact
   counts. Above 128 classes the site shortlists candidates before calculating their impacts.
+
+A comparison brief in the pair page and in `open.json` suggests intermediate numbers,
+shows which leg still needs a proof, and links the project lemmas actually used in nearby proofs.
+The worked examples are selected by endpoint in `site/briefs.js`; their proofs, source locations
+and dependencies are generated from Lean. Function briefs include proved comparisons at particular
+inputs as starting points for a uniform bound.
 
 Numbers are chosen by typing part of a name, and long lists are shown a part at a time.
 
@@ -166,7 +175,7 @@ limit of 25 MB for one file at about the same size. Past that, the source text h
 | Scale | The longest chain of proved comparisons and the numbers beside it that have no fixed place yet. Any stretch of it can be opened, down to single theorems and single pairs |
 | A page per pair | For a settled pair, the proof path: the theorems that give the comparison, step by step. For an open pair, the exact Lean statement to prove, what is known about both sides, a line to hand to an agent |
 | Open comparisons | The claims waiting for a proof, the numbers with no fixed place, the open pairs worth the most, the open pairs of any one number, and the numbers waiting for a definition |
-| People, and a page per contributor | Who proved and defined what, by GitHub account, with the agent and model named in the pull request |
+| People, and a page per contributor | Definitions, theorems, supporting lemmas, source reviews and research handoffs credited to each GitHub account |
 | Theorems, and a page per theorem | The statement and proof as written, the axioms it uses |
 | Contribute | How to take part, with an agent or by hand |
 

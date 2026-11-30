@@ -44,4 +44,14 @@ theorem tritri_lt_grahamG_one : tritri < grahamG 1 := by
   rw [grahamSeq_one, show arrow3 4 3 = arrow3 3 (arrow3 3 3) from arrow3_succ_three 3]
   exact Nat.lt_of_succ_le (succ_le_arrow3_succ 2 _)
 
+/-- The first Graham term is pentation at tritri, which is already greater than twelve. -/
+@[googol_edge]
+theorem pent3_twelve_lt_grahamG_one : pent3 12 < grahamG 1 := by
+  apply Nat.cast_lt.mpr
+  rw [grahamSeq_one, show arrow3 4 3 = arrow3 3 (arrow3 3 3) from arrow3_succ_three 3]
+  apply arrow3_strictMono 2
+  calc
+    12 < arrow3 2 3 := by rw [arrow3_two_three]; decide
+    _ ≤ arrow3 3 3 := arrow3_level_mono (by decide) (by decide)
+
 end Googology

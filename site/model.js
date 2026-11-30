@@ -346,6 +346,11 @@
 
     // Tasks. A pair that only a claim settles is one; so is a pair that nothing settles. The open
     // ones are far too many to list, so they are ranked and only the best are made.
+    // A declaration still containing sorry is a task even when a weaker relation on
+    // the same pair already has a proof. Pair counts track reachability separately.
+    const declaredClaims = g.edges.filter((e) => e.status === "claimed" && ["lt", "le", "eq"].includes(e.rel))
+      .map((edge) => ({ edge, A: classOf.get(edge.lhs), B: classOf.get(edge.rhs), rel: edge.rel,
+        kind: "claimed", href: "#/t/" + enc(edge.decl.replace(/^Googology\./, "")) }));
     const claimsOf = new Map();
     const pairKey = (i, j) => (i < j ? i * K + j : j * K + i);
     for (const e of g.edges) {
@@ -409,7 +414,10 @@
           forward, reverse, score: Math.min(forward.count, reverse.count) };
       }
       const info = pairInfo(A, B);
-      return { A: info.lo, B: info.hi, kind: "claimed", rel: info.sym === "=" ? "eq" : info.strict ? "lt" : "le", claims: claimsOf.get(pairKey(A.ix, B.ix)) || [], href: pairHref(info.lo, info.hi), score: upperBound(A.ix, B.ix) };
+      const rel = info.sym === "=" ? "eq" : info.strict ? "lt" : "le";
+      const claims = (claimsOf.get(pairKey(A.ix, B.ix)) || []).filter((e) =>
+        e.rel === rel && (rel === "eq" || classOf.get(e.lhs) === info.lo));
+      return { A: info.lo, B: info.hi, kind: "claimed", rel, claims, href: pairHref(info.lo, info.hi), score: upperBound(A.ix, B.ix) };
     };
     const orderTasks = (x, y) => y.score - x.score || Math.max(y.forward.count, y.reverse.count) - Math.max(x.forward.count, x.reverse.count);
     const claimedTasks = [];
@@ -644,7 +652,7 @@
     return {
       finiteOf, g, byId, nums, isLit, classes, sorted: classes, classOf, name, leq, below, chain, floating, span,
       nearestBelow, nearestAbove, bound, knownBounds, pairState, pairInfo, pairHref, stepsOf, counts, pairCount: counts.pairs, known,
-      task, claimedTasks, topOpen, openWith, headOf, edgeOf, edgesOfHead, derivedOf, valuesOfHead, headInfo,
+      task, claimedTasks, declaredClaims, topOpen, openWith, headOf, edgeOf, edgesOfHead, derivedOf, valuesOfHead, headInfo,
       tasksOfHead, findClasses, fold, fns, fnPair, fnTasks, monoOf,
     };
   }
