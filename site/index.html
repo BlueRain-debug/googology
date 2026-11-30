@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>巨大数の比較グラフ</title>
+<style>
+:root {
+  --surface: #fcfcfb;
+  --surface-2: #f3f2ee;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --ink-3: #8a8982;
+  --hairline: #e1e0d9;
+  --axis: #c3c2b7;
+  --good: #0ca30c;
+  --good-text: #006300;
+  --warning: #fab219;
+  --warning-text: #6b4a00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #1a1a19;
+    --surface-2: #242423;
+    --ink: #f0efec;
+    --ink-2: #c3c2b7;
+    --ink-3: #8a8982;
+    --hairline: #2c2c2a;
+    --axis: #383835;
+    --good: #0ca30c;
+    --good-text: #0ca30c;
+    --warning: #fab219;
+    --warning-text: #fab219;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Segoe UI", sans-serif;
+  font-size: 16px;
+  line-height: 1.7;
+  font-variant-numeric: tabular-nums;
+}
+main { max-width: 1040px; margin: 0 auto; padding: 32px 16px 80px; }
+h1 { font-size: 28px; line-height: 1.3; margin: 0 0 8px; letter-spacing: 0.01em; }
+h2 { font-size: 20px; line-height: 1.4; margin: 56px 0 4px; }
+h3 { font-size: 16px; margin: 28px 0 8px; }
+p { margin: 0 0 12px; }
+.lead { color: var(--ink-2); max-width: 46em; }
+.note { color: var(--ink-2); font-size: 14px; max-width: 50em; }
+code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+
+/* 状態の印。色だけに頼らず、記号と文字を必ず添える。 */
+.status { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; color: var(--ink-2); }
+.status::before { font-weight: 700; }
+.status.proved::before { content: "✓"; color: var(--good-text); }
+.status.claimed::before { content: "?"; color: var(--warning-text); }
+
+/* 数字のタイル */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 28px 0 0; }
+.tile { border: 1px solid var(--hairline); border-radius: 8px; padding: 14px 16px; }
+.tile .label { font-size: 13px; color: var(--ink-2); }
+.tile .value { font-size: 30px; line-height: 1.25; font-weight: 600; }
+.tile .value small { font-size: 15px; font-weight: 400; color: var(--ink-2); }
+.meter { height: 6px; border-radius: 3px; background: var(--surface-2); margin-top: 8px; overflow: hidden; display: flex; gap: 2px; }
+.meter i { display: block; height: 100%; }
+.meter .p { background: var(--good); border-radius: 3px 0 0 3px; }
+.meter .c { background: repeating-linear-gradient(135deg, var(--warning) 0 3px, transparent 3px 6px); }
+.tile .sub { font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+
+/* はしご */
+.ladder-wrap { overflow-x: auto; margin: 16px -16px 0; padding: 0 16px 8px; }
+.ladder { display: grid; column-gap: 20px; align-items: stretch; min-width: min-content; }
+.zone { min-height: 30px; font-size: 12px; color: var(--ink-3); display: flex; align-items: center; justify-content: center; }
+.rung { border: 1px solid var(--hairline); border-radius: 8px; padding: 10px 14px; background: var(--surface); min-width: 0; }
+.rung .names { font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; }
+.rung .names b, .rung .names .alias { display: inline-block; max-width: 100%; }
+.rung .names b { font-weight: 650; }
+.rung .names .eq { color: var(--ink-3); padding: 0 6px; }
+.rung .names .alias { color: var(--ink-2); }
+.rung details { margin-top: 4px; font-size: 13px; color: var(--ink-2); }
+.rung summary { cursor: pointer; color: var(--ink-3); width: fit-content; }
+.rung summary:hover { color: var(--ink); }
+.rung ul { margin: 6px 0 2px; padding-left: 18px; }
+.gap { height: 30px; display: flex; align-items: center; justify-content: center; position: relative; }
+.gap::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 2px solid var(--axis); }
+.gap span { position: relative; background: var(--surface); color: var(--ink-2); font-weight: 600; font-size: 15px; line-height: 1; padding: 2px 0; transform: rotate(-90deg); }
+
+/* 位置が決まりきっていない数。分かっている範囲を縦の線で示す。 */
+.float { display: flex; gap: 10px; min-width: 0; padding: 4px 0; }
+.float .bars { display: flex; gap: 4px; flex: none; }
+.float .bar { width: 0; border-left: 3px solid var(--ink-2); border-radius: 2px; }
+.float .label { align-self: flex-start; font-size: 13px; line-height: 1.5; color: var(--ink-2); min-width: 0; }
+.float .label b { display: block; font-size: 15px; color: var(--ink); font-weight: 650; }
+.float .label span { display: block; }
+.float:hover .bar, .float:focus-visible .bar { border-left-color: var(--ink); }
+.float:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; border-radius: 4px; }
+.claim-range { display: flex; padding: 4px 0; pointer-events: none; }
+.claim-range i { display: block; margin-left: 7px; width: 0; border-left: 3px dashed var(--warning); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; color: var(--ink-2); margin: 12px 0 0; }
+.legend .swatch { display: inline-block; width: 0; height: 14px; vertical-align: -2px; margin-right: 6px; border-left: 3px solid var(--ink-2); }
+.legend .swatch.c { border-left: 3px dashed var(--warning); }
+
+/* 表 */
+.table-wrap { overflow-x: auto; margin: 8px -16px 0; padding: 0 16px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--hairline); vertical-align: top; }
+th { font-size: 12px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+td.stmt { font-size: 15px; min-width: 14em; }
+td.src { color: var(--ink-2); }
+details.more { margin-top: 12px; font-size: 14px; }
+details.more > summary { cursor: pointer; color: var(--ink-2); }
+.pairs { columns: 2 280px; column-gap: 32px; margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
+.pairs li { break-inside: avoid; }
+.q { color: var(--ink-3); padding: 0 6px; }
+.empty { color: var(--ink-2); font-size: 14px; }
+footer { margin-top: 64px; font-size: 13px; color: var(--ink-3); }
+#error { color: var(--ink); border: 1px solid var(--hairline); border-radius: 8px; padding: 16px; margin-top: 24px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>巨大数の比較グラフ</h1>
+  <p class="lead">巨大数どうしの大小を、Lean 4 で検査した証明だけを使って並べています。上にあるほど大きい数です。文献に載っているだけでまだ証明していない比較は、区別して表示します。</p>
+  <div id="app"><p class="note">読み込み中です。</p></div>
+  <footer>このページは、ライブラリから書き出した <code>graph.json</code> だけをもとに描いています。</footer>
+</main>
+<script>
+"use strict";
+
+const el = (tag, attrs = {}, ...children) => {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") node.className = v;
+    else if (k === "style") node.style.cssText = v;
+    else node.setAttribute(k, v);
+  }
+  for (const c of children.flat()) {
+    if (c == null || c === false) continue;
+    node.append(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  return node;
+};
+
+const status = (s) => el("span", { class: "status " + s }, s === "proved" ? "証明済み" : "文献主張");
+const shortDecl = (d) => String(d).replace(/^Googology\./, "");
+
+function render(g) {
+  const byId = new Map(g.nodes.map((n) => [n.id, n]));
+  const T = (id) => (byId.get(id) ? byId.get(id).title : id);
+  const nums = g.nodes.filter((n) => n.kind === "num");
+  const order = new Map(g.order.map((e) => [e.lhs + "|" + e.rhs, e]));
+  const isLit = (n) => n.lit != null;
+  // 数字は JSON の数値だと桁落ちしうるので、表示名(文字列)から読む。
+  const litValue = (n) => BigInt(n.title);
+
+  // a が b 以下と分かっていれば "le" か "lt" を返す。
+  const rel = (a, b, withClaims) => {
+    if (a.id === b.id) return "le";
+    if (isLit(a) && isLit(b)) {
+      const x = litValue(a), y = litValue(b);
+      return x < y ? "lt" : x === y ? "le" : null;
+    }
+    const e = order.get(a.id + "|" + b.id);
+    if (!e) return null;
+    if (!withClaims && e.status !== "proved") return null;
+    return e.rel;
+  };
+
+  // 等しいと証明された数をひとまとめにする。
+  const parent = new Map(nums.map((n) => [n.id, n.id]));
+  const find = (x) => { while (parent.get(x) !== x) x = parent.get(x); return x; };
+  for (const a of nums) for (const b of nums) {
+    if (a.id < b.id && rel(a, b, false) && rel(b, a, false)) parent.set(find(a.id), find(b.id));
+  }
+  const groups = new Map();
+  for (const n of nums) {
+    const r = find(n.id);
+    if (!groups.has(r)) groups.set(r, []);
+    groups.get(r).push(n);
+  }
+  // まとまりの中では、名前のある数、引数つきの数、数字の順に並べる。
+  const rank = (n) => (isLit(n) ? 2 : n.natArg == null ? 0 : 1);
+  const classes = [...groups.values()].map((ms) => ms.sort((x, y) => rank(x) - rank(y) || x.title.length - y.title.length));
+  const cRel = (A, B, withClaims) => rel(A[0], B[0], withClaims);
+  const strictlyBelow = (A, B, withClaims) => A !== B && cRel(A, B, withClaims) && !cRel(B, A, withClaims);
+  const className = (C) => C[0].title;
+
+  // いちばん長い鎖を背骨にする。
+  const sorted = classes
+    .map((C) => ({ C, below: classes.filter((D) => strictlyBelow(D, C, false)).length }))
+    .sort((x, y) => x.below - y.below)
+    .map((x) => x.C);
+  const best = sorted.map(() => 1), prev = sorted.map(() => -1);
+  for (let i = 0; i < sorted.length; i++) for (let j = 0; j < i; j++) {
+    if (strictlyBelow(sorted[j], sorted[i], false) && best[j] + 1 > best[i]) { best[i] = best[j] + 1; prev[i] = j; }
+  }
+  let end = 0;
+  for (let i = 1; i < sorted.length; i++) if (best[i] > best[end]) end = i;
+  const chain = [];
+  for (let i = end; i >= 0; i = prev[i]) chain.unshift(sorted[i]);
+  const inChain = new Set(chain);
+  const floating = sorted.filter((C) => !inChain.has(C));
+
+  // 鎖の外の数について、鎖の上での範囲を求める。
+  const bounds = (F, withClaims) => {
+    let lo = null, hi = null;
+    chain.forEach((C, i) => {
+      if (cRel(C, F, withClaims)) lo = i;
+      if (hi == null && cRel(F, C, withClaims)) hi = i;
+    });
+    return { lo, hi };
+  };
+
+  const m = chain.length;
+  const rungRow = (c) => 2 * (m - 1 - c) + 2;
+  const lastRow = 2 * m + 1;
+  const span = ({ lo, hi }) => ({ start: hi == null ? 1 : rungRow(hi) + 1, end: lo == null ? lastRow + 1 : rungRow(lo) });
+
+  // --- 数字のタイル ---
+  const provedEdges = g.edges.filter((e) => e.status === "proved");
+  const claimedEdges = g.edges.filter((e) => e.status !== "proved");
+  const { pairs, settledProved, settledWithClaims } = g.stats;
+  const pct = (x) => (pairs ? (100 * x) / pairs : 0);
+  const tiles = el("div", { class: "tiles" },
+    el("div", { class: "tile" },
+      el("div", { class: "label" }, "大小が決着した対"),
+      el("div", { class: "value" }, settledProved, el("small", {}, " / " + pairs + " 組")),
+      el("div", { class: "meter", role: "img", "aria-label": `証明済みで ${settledProved} 組、文献主張を含めると ${settledWithClaims} 組、全 ${pairs} 組` },
+        el("i", { class: "p", style: `width:${pct(settledProved)}%` }),
+        el("i", { class: "c", style: `width:${pct(settledWithClaims - settledProved)}%` })),
+      el("div", { class: "sub" }, `文献主張も数えると ${settledWithClaims} 組。残り ${pairs - settledWithClaims} 組は手がかりなし。`)),
+    el("div", { class: "tile" },
+      el("div", { class: "label" }, "証明済みの辺"),
+      el("div", { class: "value" }, provedEdges.length, el("small", {}, " 本")),
+      el("div", { class: "sub" }, `そこから導いた数の辺が ${g.derived.length} 本。`)),
+    el("div", { class: "tile" },
+      el("div", { class: "label" }, "文献主張(証明待ち)"),
+      el("div", { class: "value" }, claimedEdges.length, el("small", {}, " 本")),
+      el("div", { class: "sub" }, g.contradictions.length ? `証明済みの辺と食い違う頂点が ${g.contradictions.length} 個あります。` : "証明済みの辺との食い違いはありません。")));
+
+  // --- はしご ---
+  const edgeText = (e) => {
+    const L = T(e.lhs), R = T(e.rhs);
+    if (e.rel === "le") return `${L} ≤ ${R}`;
+    if (e.rel === "lt") return `${L} < ${R}`;
+    if (e.rel === "eq") return `${L} = ${R}`;
+    if (e.rel === "mono") return `${L} は n について単調増加(広義)`;
+    if (e.rel === "strictMono") return `${L} は n について狭義単調増加`;
+    const N = e.params[0];
+    const range = N > 0 ? `(n ≥ ${N})` : "(すべての n)";
+    if (e.rel === "leFrom") return `${L} ≤ ${R} ${range}`;
+    if (e.rel === "leAffine") return `${L} ≤ 「${R}」の n を ${e.params[1]}·n + ${e.params[2]} にした値 ${range}`;
+    return `${L} ? ${R}`;
+  };
+  const about = (C) => {
+    const ids = new Set(C.map((n) => n.id));
+    const items = [];
+    for (const e of g.edges) if (ids.has(e.lhs) || ids.has(e.rhs)) items.push(el("li", {}, edgeText(e), " ", status(e.status), " ", el("code", {}, shortDecl(e.decl))));
+    for (const e of g.derived) if (ids.has(e.lhs) || ids.has(e.rhs)) items.push(el("li", {}, edgeText(e), " ", status(e.status), " ", el("code", {}, shortDecl(e.from) + " から")));
+    return items;
+  };
+  const rung = (C) => {
+    const names = el("div", { class: "names" });
+    C.forEach((n, i) => {
+      if (i) names.append(el("span", { class: "eq" }, "="));
+      names.append(i === 0 ? el("b", {}, n.title) : el("span", { class: "alias" }, n.title));
+    });
+    const items = about(C);
+    return el("div", { class: "rung" }, names,
+      items.length ? el("details", {}, el("summary", {}, `根拠 ${items.length} 件`), el("ul", {}, items)) : null);
+  };
+
+  // 位置の決まっていない数を、範囲が重ならないかぎり同じ列に詰める。
+  const floats = floating
+    .map((F) => { const p = bounds(F, false), q = bounds(F, true); return { F, p, q, sp: span(p), sq: span(q) }; })
+    .sort((x, y) => x.sp.start - y.sp.start || y.sp.end - x.sp.end);
+  const lanes = [];
+  for (const f of floats) {
+    let k = lanes.findIndex((end) => end <= f.sp.start);
+    if (k < 0) { k = lanes.length; lanes.push(0); }
+    lanes[k] = f.sp.end;
+    f.lane = k;
+  }
+
+  const ladder = el("div", { class: "ladder", style: `grid-template-columns: minmax(300px, 1fr) repeat(${lanes.length}, minmax(170px, 200px));` });
+  ladder.append(el("div", { class: "zone", style: "grid-column:1; grid-row:1" }));
+  chain.forEach((C, c) => {
+    ladder.append(el("div", { style: `grid-column:1; grid-row:${rungRow(c)}; min-width:0` }, rung(C)));
+    if (c > 0) {
+      const r = cRel(chain[c - 1], C, false);
+      ladder.append(el("div", { class: "gap", style: `grid-column:1; grid-row:${rungRow(c) + 1}`, title: `${className(chain[c - 1])} ${r === "lt" ? "<" : "≤"} ${className(C)}` },
+        el("span", { "aria-label": r === "lt" ? "より小さい" : "以下" }, r === "lt" ? "<" : "≤")));
+    }
+  });
+  ladder.append(el("div", { class: "zone", style: `grid-column:1; grid-row:${lastRow}` }));
+
+  floats.forEach(({ F, p, q, sp, sq, lane: k }) => {
+    const lines = [];
+    lines.push(p.lo != null ? `${className(chain[p.lo])} 以上` : "下界は未証明");
+    lines.push(p.hi != null ? `${className(chain[p.hi])} 以下` : "上界は未証明");
+    const tighter = q.lo !== p.lo || q.hi !== p.hi;
+    const claimLines = [];
+    if (q.lo !== p.lo && q.lo != null) claimLines.push(`${className(chain[q.lo])} 以上`);
+    if (q.hi !== p.hi && q.hi != null) claimLines.push(`${className(chain[q.hi])} 以下`);
+    const label = el("div", { class: "label" },
+      el("b", {}, F.map((n) => n.title).join(" = ")),
+      el("span", {}, status("proved"), " " + lines.join("、")),
+      tighter ? el("span", {}, status("claimed"), " " + claimLines.join("、")) : null);
+    ladder.append(el("div", {
+      class: "float", tabindex: "0",
+      style: `grid-column:${k + 2}; grid-row:${sp.start} / ${sp.end}`,
+      title: `${className(F)}: 証明済みの範囲は ${lines.join("、")}`,
+    }, el("div", { class: "bars" }, el("div", { class: "bar" })), label));
+    if (tighter) {
+      ladder.append(el("div", { class: "claim-range", style: `grid-column:${k + 2}; grid-row:${sq.start} / ${sq.end}` }, el("i")));
+    }
+  });
+
+  const ladderSection = [
+    el("h2", {}, "大きさの順"),
+    el("p", { class: "note" }, "左の列は、証明済みの比較だけでつながる、いちばん長い鎖です。右の列は、鎖の中での位置がまだ 1 か所に決まっていない数で、縦の線が分かっている範囲を表します。"),
+    el("div", { class: "ladder-wrap" }, ladder),
+    floating.length ? el("div", { class: "legend" },
+      el("span", {}, el("i", { class: "swatch" }), "証明済みの範囲"),
+      el("span", {}, el("i", { class: "swatch c" }), "文献主張を認めた場合の範囲")) : null,
+  ];
+
+  // --- 残っている課題 ---
+  const claimRows = claimedEdges.map((e) => el("tr", {},
+    el("td", { class: "stmt" }, edgeText(e)),
+    el("td", { class: "src" }, e.source || "出典の記載なし"),
+    el("td", {}, el("code", {}, shortDecl(e.decl)))));
+  const open = [], claimOnly = [];
+  for (let i = 0; i < classes.length; i++) for (let j = i + 1; j < classes.length; j++) {
+    const A = classes[i], B = classes[j];
+    if (A.every(isLit) && B.every(isLit)) continue;
+    if (cRel(A, B, false) || cRel(B, A, false)) continue;
+    (cRel(A, B, true) || cRel(B, A, true) ? claimOnly : open).push([A, B]);
+  }
+  const pairItem = ([A, B]) => el("li", {}, className(A), el("span", { class: "q" }, "と"), className(B));
+  const tasks = [
+    el("h2", {}, "残っている課題"),
+    el("h3", {}, `文献主張を証明する(${claimedEdges.length} 本)`),
+    claimRows.length
+      ? el("div", { class: "table-wrap" }, el("table", {},
+          el("thead", {}, el("tr", {}, el("th", {}, "主張"), el("th", {}, "出典"), el("th", {}, "Lean での名前"))),
+          el("tbody", {}, claimRows)))
+      : el("p", { class: "empty" }, "証明待ちの文献主張はありません。"),
+    el("h3", {}, `大小が分かっていない対(${open.length} 組)`),
+    el("p", { class: "note" }, `証明も文献主張もなく、どちらが大きいか手がかりのない対です。等しいと証明された数を 1 つにまとめて数えているので、上の「残り ${pairs - settledWithClaims} 組」より少なくなります。`),
+    open.length ? el("ul", { class: "pairs" }, open.map(pairItem)) : el("p", { class: "empty" }, "ありません。"),
+    claimOnly.length ? el("details", { class: "more" },
+      el("summary", {}, `文献主張でだけ決着している対(${claimOnly.length} 組)`),
+      el("ul", { class: "pairs" }, claimOnly.map(pairItem))) : null,
+  ];
+
+  // --- 証明済みの辺 ---
+  const provedRows = provedEdges.map((e) => el("tr", {},
+    el("td", { class: "stmt" }, edgeText(e)),
+    el("td", {}, el("code", {}, shortDecl(e.decl)))));
+  const derivedRows = g.derived.map((e) => el("tr", {},
+    el("td", { class: "stmt" }, edgeText(e)),
+    el("td", {}, status(e.status)),
+    el("td", {}, el("code", {}, shortDecl(e.from)))));
+  const proved = [
+    el("h2", {}, "証明済みの辺"),
+    el("p", { class: "note" }, "それぞれ Lean の定理 1 つに対応します。関数についての辺と単調性からは、個々の値についての辺が自動で導かれます。"),
+    el("div", { class: "table-wrap" }, el("table", {},
+      el("thead", {}, el("tr", {}, el("th", {}, "定理"), el("th", {}, "Lean での名前"))),
+      el("tbody", {}, provedRows))),
+    g.derived.length ? el("details", { class: "more" },
+      el("summary", {}, `導かれた数の辺(${g.derived.length} 本)`),
+      el("div", { class: "table-wrap" }, el("table", {},
+        el("thead", {}, el("tr", {}, el("th", {}, "辺"), el("th", {}, "状態"), el("th", {}, "もとの定理"))),
+        el("tbody", {}, derivedRows)))) : null,
+  ];
+
+  const app = document.getElementById("app");
+  app.replaceChildren(tiles, ...ladderSection, ...tasks, ...proved);
+}
+
+fetch("graph.json")
+  .then((r) => { if (!r.ok) throw new Error("graph.json を読めませんでした(" + r.status + ")"); return r.json(); })
+  .then(render)
+  .catch((err) => {
+    document.getElementById("app").replaceChildren(
+      el("div", { id: "error" }, "グラフを表示できませんでした。", el("br"), String(err.message || err),
+        el("br"), "scripts/build-site.sh を実行して graph.json を作ってから開いてください。"));
+  });
+</script>
+</body>
+</html>

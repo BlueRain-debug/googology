@@ -40,3 +40,32 @@ lake env lean scripts/Graph.lean > graph.json
 ```
 
 `graph.json` には、宣言された辺、関数の辺と単調性から導いた数の辺、推移閉包、数字による最良の上下界、証明済みの辺と食い違う主張、決着した対の数が入る。
+
+## 表示ページ
+
+`site/index.html` が、書き出した `graph.json` だけをもとに比較グラフを描く。ライブラリや外部のスクリプトは使っていない。
+
+```
+./scripts/build-site.sh
+python3 -m http.server 8765 --directory site
+```
+
+`build-site.sh` はライブラリをビルドして `site/graph.json` を書き出す。このファイルは生成物なのでリポジトリには入れない。
+
+ページに出るもの:
+
+- 証明済みの比較だけでつながる、いちばん長い鎖(上ほど大きい)
+- 鎖の中での位置が決まりきっていない数と、その分かっている範囲
+- 証明待ちの文献主張と、大小の手がかりがない対
+- 証明済みの辺と、対応する Lean の定理の名前
+
+## Cloudflare へのデプロイ
+
+`site/` を Cloudflare Workers の静的アセットとして配信する。設定は `wrangler.jsonc` にある。
+
+```
+npx wrangler login
+./scripts/deploy-site.sh
+```
+
+`deploy-site.sh` は `build-site.sh` を実行してから `npx wrangler deploy` を呼ぶ。Lean のビルドは手元で済ませ、Cloudflare には出来上がったファイルだけを送る。
