@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy
+  group: proof-register-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -123,7 +123,13 @@ jobs:
           tag="proofs-$GITHUB_SHA"
           cd "$RUNNER_TEMP/proofs"
           cp "$BUNDLE" proof-register.sigstore.json
-          existing=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isDraft --jq ".[] | select(.tagName == \"$tag\") | .isDraft")
+          if ! existing=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>release-error); then
+            if ! grep -Eiq 'release not found|HTTP 404' release-error; then
+              cat release-error >&2
+              exit 1
+            fi
+            existing=missing
+          fi
           if [ "$existing" = false ]; then
             gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern proof-register.tar.gz --dir previous
             cmp proof-register.tar.gz previous/proof-register.tar.gz
@@ -141,6 +147,9 @@ jobs:
     if: github.ref == 'refs/heads/main' && needs.build.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: googology-live-site
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -149,13 +158,22 @@ jobs:
           path: ${{ runner.temp }}/release
 
       - name: Check this is still the current main commit
-        run: test "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+        id: current
+        run: |
+          tip=$(git ls-remote --exit-code origin refs/heads/main)
+          if [ "${tip%%[[:space:]]*}" = "$GITHUB_SHA" ]; then
+            echo 'publish=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'A newer revision is on main. This edition is available in its signed archive.' >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Publish checked files to Cloudflare
+        if: steps.current.outputs.publish == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 deploy --config "$RUNNER_TEMP/release/wrangler.jsonc"
 
       - name: Verify the public revision
+        if: steps.current.outputs.publish == 'true'
         run: node scripts/verify-site.mjs "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
