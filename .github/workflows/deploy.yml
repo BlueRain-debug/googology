@@ -16,6 +16,11 @@ jobs:
   build:
     name: Check and build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      attestations: read
     timeout-minutes: 45
     outputs:
       publish: ${{ steps.configuration.outputs.publish }}
@@ -32,10 +37,34 @@ jobs:
       - name: Get the Mathlib build cache
         run: lake exe cache get
 
+      - name: Reuse checked historical graphs
+        uses: actions/cache@v4
+        with:
+          path: |
+            .lake/credit-history/graphs
+            .lake/credit-history/gains
+          key: credit-graphs-v1-${{ github.sha }}
+          restore-keys: credit-graphs-v1-
+
+      - name: Restore previously published submission receipts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release list --limit 100 --exclude-drafts --json tagName --jq '[.[] | select(.tagName | startswith("proofs-"))][0].tagName // empty')
+          if [ -n "$tag" ]; then
+            gh release download "$tag" --pattern credits.json --dir "$RUNNER_TEMP/previous"
+            gh attestation verify "$RUNNER_TEMP/previous/credits.json" --repo "$GITHUB_REPOSITORY" --source-digest "${tag#proofs-}" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/deploy.yml"
+            mkdir -p .lake/credit-history
+            cp "$RUNNER_TEMP/previous/credits.json" .lake/credit-history/published.json
+          fi
+
       - name: Build and test the site
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./scripts/build-site.sh
+        run: |
+          git show HEAD^1:credit/submissions.json > "$RUNNER_TEMP/prior-receipts.json" || echo '[]' > "$RUNNER_TEMP/prior-receipts.json"
+          node scripts/submissions.mjs "$RUNNER_TEMP/prior-receipts.json"
+          ./scripts/build-site.sh
 
       - name: Stage the checked revision
         run: ./scripts/stage-site.sh "$GITHUB_SHA" "$RUNNER_TEMP/release"
@@ -51,16 +80,64 @@ jobs:
           fi
 
       - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/main' && steps.configuration.outputs.publish == 'true'
+        if: github.ref == 'refs/heads/main'
         with:
           name: verified-site
           path: ${{ runner.temp }}/release/
           include-hidden-files: true
           if-no-files-found: error
 
+  archive:
+    name: Sign and archive the checked proofs
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-site
+          path: ${{ runner.temp }}/release
+      - name: Assemble reproducible source and credit archive
+        run: |
+          mkdir "$RUNNER_TEMP/proofs"
+          git archive --format=tar --output="$RUNNER_TEMP/proofs/source.tar" "$GITHUB_SHA"
+          tar --mtime=@0 --owner=0 --group=0 --numeric-owner -rf "$RUNNER_TEMP/proofs/source.tar" -C "$RUNNER_TEMP/release" site/graph.json site/open.json site/credits.json
+          gzip -n -c "$RUNNER_TEMP/proofs/source.tar" > "$RUNNER_TEMP/proofs/proof-register.tar.gz"
+          cp "$RUNNER_TEMP/release/site/credits.json" "$RUNNER_TEMP/proofs/credits.json"
+      - uses: actions/attest@v4
+        id: signed
+        with:
+          subject-path: |
+            ${{ runner.temp }}/proofs/proof-register.tar.gz
+            ${{ runner.temp }}/proofs/credits.json
+      - name: Publish the versioned evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.signed.outputs.bundle-path }}
+        run: |
+          tag="proofs-$GITHUB_SHA"
+          cd "$RUNNER_TEMP/proofs"
+          cp "$BUNDLE" proof-register.sigstore.json
+          existing=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isDraft --jq ".[] | select(.tagName == \"$tag\") | .isDraft")
+          if [ "$existing" = false ]; then
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern proof-register.tar.gz --dir previous
+            cmp proof-register.tar.gz previous/proof-register.tar.gz
+          else
+            if [ "$existing" != true ]; then
+              gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Proof register · ${GITHUB_SHA:0:12}" --notes "Checked Lean sources, dependency pins, comparison graph, contribution history and Sigstore verification bundle."
+            fi
+            gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber proof-register.tar.gz credits.json proof-register.sigstore.json
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false
+          fi
+
   publish:
     name: Publish and verify on googology.org
-    needs: build
+    needs: [build, archive]
     if: github.ref == 'refs/heads/main' && needs.build.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10

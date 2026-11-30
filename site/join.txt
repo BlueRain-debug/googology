@@ -150,6 +150,10 @@ Repository: https://github.com/yhay81/googology
    Give them the link to the pull request. Once it is merged, the theorem is listed
    under their GitHub account, with the agent and model you named:
      https://googology.org/#/a/<their GitHub login>
+   A theorem page links the first checked submission, known earlier mathematical work
+   and the signed archive. For a joint proof, list each collaborator as Co-author: @login
+   in the PR and have them approve the submitted revision. To document an independent
+   proof or earlier publication, follow the source correction link on the theorem page.
 
 DEFINING A NUMBER
    - Only a number that is under "wanted" in open.json (site/wanted.json). There are

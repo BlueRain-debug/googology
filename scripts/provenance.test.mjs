@@ -18,29 +18,37 @@ test("a proof keeps separate credits for its author, supporting lemma, review an
   const root = mkdtempSync(join(tmpdir(), "googology-credits-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const save = (path, data) => writeFileSync(join(root, path), typeof data === "string" ? data : JSON.stringify(data));
-  for (const dir of ["scripts", "site", "Googology"]) mkdirSync(join(root, dir));
-  for (const script of ["credits.mjs", "provenance.mjs"]) cpSync(new URL(script, import.meta.url), join(root, "scripts", script));
+  for (const dir of ["scripts", "site", "Googology", "credit", ".lake/credit-history/graphs"]) mkdirSync(join(root, dir), { recursive: true });
+  for (const script of ["credits.mjs", "provenance.mjs", "credit-ledger.mjs", "credit-identity.mjs", "priority.mjs", "submissions.mjs", "credit-graphs.sh"]) cpSync(new URL(script, import.meta.url), join(root, "scripts", script));
+  cpSync(new URL("../site/model.js", import.meta.url), join(root, "site/model.js"));
   cpSync(new URL("../site/source-review.js", import.meta.url), join(root, "site/source-review.js"));
   const git = (...args) => execFileSync("git", args, { cwd: root, stdio: "pipe" });
   git("init", "-q");
   const commitAs = (who) => {
     git("add", "Googology");
     git("-c", "user.name=" + who, "-c", "user.email=" + who + "@users.noreply.github.com", "-c", "commit.gpgsign=false", "commit", "-m", who);
+    return git("rev-parse","HEAD").toString().trim();
   };
   const file = "Googology/A.lean";
   save(file, "def target := 3\ntheorem supporting : True := trivial\n");
-  commitAs("lemma-author");
+  const initial = commitAs("lemma-author");
   save(file, readFileSync(join(root, file), "utf8") + "theorem result : True := supporting\n");
-  commitAs("proof-author");
+  const accepted = commitAs("proof-author");
   const target = "Googology.target", result = "Googology.result", helper = "Googology.supporting";
-  const graph = { nodes: [{ id: "t", head: target }], heads: [{ decl: target, file, meaning: "123" }],
-    edges: [{ decl: result, file, status: "proved", lhs: "t", rhs: "t", lemmas: [helper] }],
+  const graph = { derived: [], nodes: [{ id: "t", head: target, kind: "num", title: "t" }], heads: [{ decl: target, file, meaning: "123" }],
+    edges: [{ decl: result, file, rel: "finite", params: [], status: "proved", lhs: "t", rhs: "t", lemmas: [helper] }],
     lemmas: [{ decl: helper, file }, { decl: result, file }] };
   const reviews = [{ decl: target, source: { title: "Source" }, review: { evidence: "https://example.org/source",
     meaning: "123", outcome: "checked", contributors: ["reader"], date: "2026-11-29" } }];
   const notes = [{ id: "tree-start", title: "First lemma", contributors: ["note-author"], date: "2026-11-29",
     origin: { url: "https://example.org/note" }, usedBy: [result] }];
   save("site/graph.json", graph);
+  save(".lake/credit-history/graphs/" + initial + ".json", { ...graph, revision: initial, edges: [] });
+  save(".lake/credit-history/graphs/" + accepted + ".json", { ...graph, revision: accepted });
+  save("credit/priority.json", []);
+  save("credit/submissions.json", []);
+  save("credit/receipts.json", Object.fromEntries([[initial,"lemma-author"],[accepted,"proof-author"]]
+    .map(([commit,by]) => [commit,{commit,by,date:"2026-11-29T00:00:00Z",basis:"git"}])));
   save("site/source-reviews.json", { records: reviews });
   save("site/handoffs.json", notes);
   execFileSync(process.execPath, ["scripts/credits.mjs"], { cwd: root });

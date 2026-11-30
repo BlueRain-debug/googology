@@ -11,6 +11,8 @@ on:
 
 permissions:
   contents: read
+  actions: read
+  pull-requests: read
 
 concurrency:
   group: check-${{ github.ref }}
@@ -31,7 +33,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
-          guarded=$(printf '%s\n' "$changed" | grep -E '^(scripts/|\.github/|Googology/Graph/|lakefile\.toml$|lake-manifest\.json$|lean-toolchain$)' || true)
+          guarded=$(printf '%s\n' "$changed" | grep -E '^(credit/|scripts/|\.github/|Googology/Graph/|lakefile\.toml$|lake-manifest\.json$|lean-toolchain$)' || true)
           if [ -n "$guarded" ]; then
             echo "::warning title=Touches the checker::This pull request changes files that decide what counts. A person must read them before merging: $(printf '%s' "$guarded" | tr '\n' ' ')"
           fi
@@ -43,6 +45,21 @@ jobs:
 
       - name: Get the Mathlib build cache
         run: lake exe cache get
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            .lake/credit-history/graphs
+            .lake/credit-history/gains
+          key: credit-graphs-v1-${{ github.event.pull_request.base.sha }}
+          restore-keys: credit-graphs-v1-
+
+      - name: Verify new priority receipts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git show HEAD^1:credit/submissions.json > "$RUNNER_TEMP/prior-receipts.json" || echo '[]' > "$RUNNER_TEMP/prior-receipts.json"
+          node scripts/submissions.mjs "$RUNNER_TEMP/prior-receipts.json"
 
       - name: Check the library and the generated site
         run: ./scripts/build-site.sh
@@ -72,7 +89,15 @@ jobs:
       - name: Verdict
         run: |
           if [ -f scripts/verdict.mjs ]; then
-            node scripts/verdict.mjs --base "$RUNNER_TEMP/base.json" --head "$RUNNER_TEMP/head.json" --files "$RUNNER_TEMP/changed.txt" --wanted site/wanted.json
+            node scripts/verdict.mjs --base "$RUNNER_TEMP/base.json" --head "$RUNNER_TEMP/head.json" --files "$RUNNER_TEMP/changed.txt" --wanted site/wanted.json --json "$RUNNER_TEMP/verdict.json"
           else
             echo "The base has no scripts/verdict.mjs yet."
           fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checked-submission-${{ github.event.pull_request.head.sha }}
+          path: |
+            ${{ runner.temp }}/head.json
+            ${{ runner.temp }}/verdict.json
+          if-no-files-found: error

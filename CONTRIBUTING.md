@@ -212,12 +212,32 @@ Look at the open pull requests before you start, so that two people do not prove
 
 ## Credit
 
-A definition or a theorem is credited to the GitHub account that wrote the commit in which it first
-appears. `scripts/credits.mjs` reads that from the git history and writes `site/credits.json`; the
-site shows it on every theorem, on the *People* page and on a page per contributor
-(`https://googology.org/#/a/<login>`). The agent and model come from the `Agent:` and `Model:`
-lines. People are named by GitHub login only. There are no points: the figures are counts of what
-is in the library.
+The theorem page names the first formal proof in this register, the person who recorded a claim,
+and any authors identified in the literature. A dated source record identifies the passage and
+whether it contains a statement, outline or proof. Earlier work may come to light at any time.
+Follow “Submit a source or correction” on the theorem. A reviewed correction in
+`credit/priority.json` can name the earlier record in `supersedes`.
+
+A merged PR is attributed to its GitHub submitter. A successful check on its submitted revision
+supplies a GitHub receipt time. A merge time or a direct commit's Git committer time is labelled
+as such when there is no checked submission receipt. Declare tools with `Agent:` and `Model:`.
+For a joint proof include one `Co-author: @login` line per collaborator. Each co-author confirms
+their participation by approving that revision in GitHub.
+
+If another PR independently proved the same formal statement, link the PR and successful
+check on the theorem's correction link. A maintainer compares the statements and can enter the
+review URL, statement meaning, submitted SHA, PR, run, author account ID and reception time in
+`credit/submissions.json`. CI verifies the GitHub receipt. An earlier checked submission can
+receive first credit even when a different proof was merged. Independent checks received in
+the same second share first credit. The accepted source keeps its own authorship.
+
+The [leaderboard](https://googology.org/#/people) shows UTC months and all-time counts. A first
+proof counts once per distinct registered statement. An accepted contribution splits newly
+settled pairs equally among its confirmed authors. Both numbers had to be present beforehand.
+A direct proof can also establish or improve an upper or lower bound. Reuse counts distinct
+current downstream results by other teams and links to their actual Lean dependencies. New
+definitions, source reviews and research handoffs appear on the contributor's profile. Each
+published edition includes a signed source and credit archive.
 
 The theorem page links the named project lemmas used directly by its Lean proof to their authors
 and source code. Supporting lemmas are counted once per declaration. A comparison obtained by

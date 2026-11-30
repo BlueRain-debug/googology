@@ -44,7 +44,7 @@ const person = [], blocked = [], gains = [], notes = [];
 
 // The files. Proofs live in the library; everything else decides what counts or what the site says.
 const LIBRARY = /^(Googology\/(Catalog|Notation|Claims)\/.+\.lean|Googology\.lean)$/;
-const CHECKER = /^(scripts\/|\.github\/|Googology\/Graph\/|lakefile\.toml$|lake-manifest\.json$|lean-toolchain$)/;
+const CHECKER = /^(credit\/|scripts\/|\.github\/|Googology\/Graph\/|lakefile\.toml$|lake-manifest\.json$|lean-toolchain$)/;
 const WANTED = "site/wanted.json";
 const checker = files.filter((f) => CHECKER.test(f)), other = files.filter((f) => !LIBRARY.test(f) && !CHECKER.test(f) && f !== WANTED);
 if (checker.length) person.push(`It changes files that decide what counts: ${some(checker.map(code))}.`);

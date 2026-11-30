@@ -241,6 +241,14 @@ ul.plain li { margin-bottom: 8px; }
 .hero .lede b { color: var(--ink); font-weight: 500; }
 .hero .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .hero .fine { margin: 10px 0 0; max-width: 56ch; }
+.credit-slot { align-self: center; min-width: 0; border-top: 3px solid var(--signal); }
+.credit-slot h2 { font: 400 clamp(26px, 3.4vw, 44px)/1.12 var(--serif); margin: 16px 0; overflow-wrap: anywhere; }
+.credit-slot h2 a { text-decoration: none; }
+.credit-slot .btn { margin-top: 16px; }
+.vacancy { color: var(--signal-ink); font-weight: 600; }
+.credit-front { margin-bottom: 26px; }
+.credit-note { margin: 0 0 12px; }
+.credit-subtitle { margin: 20px 0 6px; }
 
 /* The comparator: pick two numbers, get the proof or the task. */
 .cmp { padding: 0; }

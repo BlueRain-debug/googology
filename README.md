@@ -126,8 +126,13 @@ python3 -m http.server 8765 --directory site
 is left to do, as a list of tasks for agents (the comparisons of numbers and of functions that no
 proof settles, and the numbers of `site/wanted.json` that have no definition yet). It also writes
 `site/credits.json`, which links each proof to its author's GitHub account, the local lemmas it uses,
-source checks on its definitions and acknowledged research handoffs. Git history identifies
-declaration authors. Reviewers and handoff contributors are named in their records.
+source checks on its definitions and acknowledged research handoffs. Each mathematical edition
+records its submitters and the change in what could be proved at acceptance. The leaderboard
+shows first formal proofs, previously unsettled pairs, stronger bounds and reuse by other
+contributors. The Home page forecasts the impact of a comparison using the current graph.
+The mathematical values stay symbolic. The names and sizes of today's examples place no ceiling
+on the next contribution. Literal arguments above the JavaScript safe integer limit are exported
+as exact decimal strings.
 The three generated indexes use the same revision. The repository tracks the research inputs in
 `site/wanted.json`, `site/source-reviews.json` and `site/handoffs.json`.
 
@@ -193,6 +198,17 @@ Cloudflare secrets configured, a separate job publishes the checked files, then 
 `graph.json`, `open.json` and `credits.json` back from the public domain. Publication is
 confirmed when all three contain the expected Git commit in `revision`. The site's source
 links use that exact commit, so a theorem can be cited even after its file changes.
+
+Each published edition has a [signed archive](https://github.com/yhay81/googology/releases)
+under the tag `proofs-<full commit SHA>`. It contains the Lean source, dependency pins and all
+three indexes. Download `proof-register.tar.gz` and `proof-register.sigstore.json` from the same
+edition to verify the archive independently. Supply the full commit shown on the theorem page.
+
+```sh
+gh attestation verify proof-register.tar.gz --repo yhay81/googology \
+  --signer-workflow yhay81/googology/.github/workflows/deploy.yml \
+  --source-digest "$revision" --bundle proof-register.sigstore.json
+```
 
 The workflow needs two repository secrets: `CLOUDFLARE_API_TOKEN` (a token
 made from Cloudflare's "Edit Cloudflare Workers" template, limited to the account and to the zone

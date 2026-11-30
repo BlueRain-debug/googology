@@ -1,127 +1,87 @@
-// Writes site/credits.json: who added each definition and each theorem, read from the git history.
-// Run by scripts/build-site.sh after site/graph.json is written.
-//
-// A declaration is credited to the author of the commit in which its name first appears. A claim
-// that was proved later has two: whoever recorded it under Googology/Claims, and whoever proved it,
-// which is the first commit that has the theorem outside Googology/Claims.
-//
-// A person is named by GitHub login and by nothing else. Names and addresses from the commits are
-// never written to the file. A commit whose author has no GitHub login is left without credit.
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { creditLedger } from "./credit-ledger.mjs";
+import { commitIdentity } from "./credit-identity.mjs";
+import { priorityEvidence } from "./priority.mjs";
+import { competingSubmissions } from "./submissions.mjs";
 import { declarationsInHistory, researchCredits } from "./provenance.mjs";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const site = join(root, "site");
-const REPO = "yhay81/googology";
-const out = join(site, "credits.json");
-const run = (cmd, args) => execFileSync(cmd, args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "ignore"] });
-const quiet = (cmd, args) => { try { return run(cmd, args); } catch { return null; } };
-
-const g = JSON.parse(readFileSync(join(site, "graph.json"), "utf8"));
-const write = (data) => writeFileSync(out, JSON.stringify({ revision: g.revision || null, ...data }));
-const completeHistory = (quiet("git", ["rev-parse", "--is-shallow-repository"]) || "").trim() === "false";
-const research = researchCredits(g, JSON.parse(readFileSync(join(site, "source-reviews.json"))).records,
-  JSON.parse(readFileSync(join(site, "handoffs.json"))));
-const trackedDecl = declarationsInHistory([...g.heads, ...g.edges, ...(g.lemmas || [])]);
-
-// One pass over the history, oldest commit first. For each name, the first commit that adds a
-// line declaring it, anywhere and outside Googology/Claims.
-const MARK = "\u0001";
-const log = completeHistory ? run("git", ["log", "--reverse", "--no-renames", "-p", "-U0", `--format=${MARK}%H%x00%aI%x00%ae%x00%s%x00%b%x00`, "--", "Googology"]) : "";
-const DECL = /^\+\s*(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|noncomputable|nonrec|unsafe)\s+)*(?:theorem|lemma|def|abbrev|instance)\s+([^\s:({\[]+)/;
-const commits = new Map(), firstAny = new Map(), firstProved = new Map();
-for (const chunk of log.split(MARK).slice(1)) {
-  const [sha, date, email, subject, body, diff = ""] = chunk.split("\0");
-  commits.set(sha, { sha, date: new Date(date).toISOString(), email, subject, body });
-  let file = "";
-  for (const line of diff.split("\n")) {
-    if (line.startsWith("+++ ")) { file = line.slice(6); continue; }
-    const m = DECL.exec(line);
-    if (!m) continue;
-    const name = trackedDecl(m[1], file);
-    if (!name) continue;
-    if (!firstAny.has(name)) firstAny.set(name, sha);
-    if (!file.startsWith("Googology/Claims/") && !firstProved.has(name)) firstProved.set(name, sha);
+process.chdir(fileURLToPath(new URL("../", import.meta.url)));
+const read = file => JSON.parse(readFileSync(file, "utf8"));
+const run = (cmd, args) => execFileSync(cmd, args, { encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "inherit"] }).trim();
+const graph = read("site/graph.json");
+const priority = priorityEvidence(read("credit/priority.json"));
+const research = researchCredits(graph, read("site/source-reviews.json").records, read("site/handoffs.json"));
+let completeHistory = false;
+try { completeHistory = run("git", ["rev-parse", "--is-shallow-repository"]) === "false"; } catch { /* Source archive. */ }
+const out = { revision: graph.revision || null, repo: "yhay81/googology", completeHistory, priority, people: [], decls: {}, editions: {}, ...research };
+if (completeHistory) {
+  const commits = run("sh", ["scripts/credit-graphs.sh"]).split("\n").filter(Boolean);
+  function* snapshots() {
+    for (const sha of commits) yield read(".lake/credit-history/graphs/" + sha + ".json");
   }
+  const receipts = read("credit/receipts.json");
+  const archived = ".lake/credit-history/published.json";
+  if (existsSync(archived)) {
+    for (const [sha, event] of Object.entries(read(archived).editions || {})) {
+      const { proofs, numbers, claims, bounds, pairs, examples, base, ...receipt } = event;
+      if (sha === receipt.commit && receipt.by) receipts[sha] = receipt;
+    }
+  }
+  const uses = Object.fromEntries(graph.edges.map(e => [e.decl, e.uses || []]));
+  const identity = sha => receipts[sha] || (receipts[sha] = commitIdentity(sha));
+  const algorithm = createHash("sha256").update(readFileSync("site/model.js")).update(readFileSync("scripts/credit-ledger.mjs")).digest("hex").slice(0, 16);
+  const cache = ".lake/credit-history/gains/" + algorithm;
+  mkdirSync(cache, { recursive: true });
+  function measure(sha, calculate) {
+    const file = cache + "/" + sha + ".json";
+    if (existsSync(file)) return read(file);
+    const gains = calculate(), tmp = file + "." + process.pid;
+    writeFileSync(tmp, JSON.stringify(gains));
+    renameSync(tmp, file);
+    return gains;
+  }
+  Object.assign(out, creditLedger(snapshots(), graph, identity, uses, measure, competingSubmissions(read("credit/submissions.json"))));
+  const lemmas = (graph.lemmas || []).filter(h => !out.decls[h.decl]);
+  const resolve = declarationsInHistory([...graph.heads, ...graph.edges, ...lemmas]);
+  const pending = new Set(lemmas.map(h => h.decl));
+  if (pending.size) {
+    const history = run("git", ["log", "--first-parent", "--reverse", "--no-renames", "-p", "-U0", "--format=%x01%H", "--", "Googology"]);
+    for (const chunk of history.split("\x01").slice(1)) {
+      const [sha, ...lines] = chunk.split("\n");
+      let file;
+      for (const line of lines) {
+        if (line.startsWith("+++ b/")) file = line.slice(6);
+        const match = /^\+\s*(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|noncomputable)\s+)*(?:lemma|theorem)\s+([^\s:({\[]+)/.exec(line);
+        if (!match || file?.startsWith("Googology/Claims/")) continue;
+        const decl = resolve(match[1], file);
+        if (pending.delete(decl)) out.decls[decl] = { ...identity(sha), role: "lemma" };
+      }
+    }
+  }
+} else {
+  out.about = "Credit history is unavailable in a shallow checkout.";
 }
-
-// The GitHub login of an author: from a GitHub address, or asked of GitHub for one commit of theirs.
-const logins = new Map();
-const loginOf = (c) => {
-  if (logins.has(c.email)) return logins.get(c.email);
-  const own = /^(?:\d+\+)?([A-Za-z0-9-]+)@users\.noreply\.github\.com$/.exec(c.email);
-  let login = own ? own[1] : null;
-  if (!login) login = (quiet("gh", ["api", `repos/${REPO}/commits/${c.sha}`, "--jq", ".author.login // empty"]) || "").trim() || null;
-  logins.set(c.email, login);
-  return login;
-};
-
-// What the commit says about the tool: "Agent:" and "Model:" lines, and co-authors that are models.
-const TOOLS = /@(?:anthropic\.com|openai\.com|google\.com|cursor\.com|x\.ai)>$/i;
-const toolsOf = (c) => {
-  const line = (key) => { const m = new RegExp(`^${key}:\\s*(.+)$`, "im").exec(c.body); return m ? m[1].trim().slice(0, 60) : null; };
-  const models = [...c.body.matchAll(/^Co-Authored-By:\s*(.+?)\s*<[^>]*>\s*$/gim)].filter((m) => TOOLS.test(m[0].trim())).map((m) => m[1].trim().slice(0, 60));
-  return { agent: line("Agent"), model: line("Model") || models[0] || null };
-};
-const credit = (sha) => {
-  const c = sha && commits.get(sha);
-  if (!c) return null;
-  const by = loginOf(c);
-  if (!by) return null;
-  const pr = /\(#(\d+)\)\s*$/.exec(c.subject);
-  return { by, date: c.date, commit: c.sha.slice(0, 10), ...toolsOf(c), ...(pr ? { pr: Number(pr[1]) } : {}) };
-};
-
-const decls = {}, people = new Map();
-const person = (login) => {
+const people = new Map(out.people.map(p => [p.login.toLowerCase(),p]));
+function researchCount(login, field, date) {
+  if (!login) return;
   const key = login.toLowerCase();
-  if (!people.has(key)) people.set(key, { login, theorems: 0, numbers: 0, claims: 0, lemmas: 0, reviews: 0, handoffs: 0, first: null, last: null });
-  return people.get(key);
-};
-const count = (c, field) => {
-  if (!c) return;
-  const p = person(c.by);
-  p[field]++;
-  if (!p.first || c.date < p.first) p.first = c.date;
-  if (!p.last || c.date > p.last) p.last = c.date;
-};
-for (const h of g.heads) {
-  const c = credit(firstAny.get(h.decl));
-  if (c) decls[h.decl] = { ...c, role: "defined" };
-  count(c, "numbers");
+  if (!people.has(key)) people.set(key, { login, numbers: 0, claims: 0, theorems: 0, first: date, last: date });
+  const p = people.get(key);
+  p[field] = (p[field] || 0) + 1;
+  if (date < p.first) p.first = date;
+  if (date > p.last) p.last = date;
 }
-for (const e of g.edges) {
-  const name = e.decl, stated = firstAny.get(name);
-  if (e.status === "proved") {
-    const proved = firstProved.get(name);
-    const c = credit(proved);
-    if (c) decls[e.decl] = { ...c, role: "proved" };
-    count(c, "theorems");
-    if (stated && stated !== proved) { const r = credit(stated); if (r && decls[e.decl]) decls[e.decl].recorded = { by: r.by, date: r.date }; count(r, "claims"); }
-  } else {
-    const c = credit(stated);
-    if (c) decls[e.decl] = { ...c, role: "recorded" };
-    count(c, "claims");
-  }
+for (const c of Object.values(out.decls)) if (c.role === "lemma") researchCount(c.by, "lemmas", c.date);
+for (const r of research.records) {
+  for (const login of new Map(r.contributors.map(l => [l.toLowerCase(),l])).values())
+    researchCount(login, r.role === "review" ? "reviews" : "handoffs", r.date);
 }
-const registered = new Set(g.edges.map((e) => e.decl));
-for (const h of g.lemmas || []) {
-  if (registered.has(h.decl)) continue;
-  const c = credit(firstProved.get(h.decl));
-  if (c) decls[h.decl] = { ...c, role: "lemma" };
-  count(c, "lemmas");
-}
-for (const item of research.records) {
-  const logins = new Map(item.contributors.map((login) => [login.toLowerCase(), login]));
-  for (const by of logins.values()) count({ by, date: item.date }, item.role === "review" ? "reviews" : "handoffs");
-}
-
-const list = [...people.values()].sort((a, b) => b.theorems - a.theorems || b.numbers - a.numbers || a.login.localeCompare(b.login));
-write({
-  about: "Declaration credits come from Git history. Each proof lists the local lemmas it uses, source reviews of its endpoints, and research handoffs it acknowledges. Records name their own contributors.",
-  repo: REPO, completeHistory, people: list, decls, ...research,
-});
-console.log(`Wrote site/credits.json: ${Object.keys(decls).length} credited declarations, ${research.records.length} research records, ${list.length} people.`);
+out.people = [...people.values()].map(p => ({lemmas: 0, reviews: 0, handoffs: 0, ...p}))
+  .sort((a,b) => b.theorems-a.theorems || a.login.localeCompare(b.login));
+const file = "site/credits.json", tmp = file + "." + process.pid;
+writeFileSync(tmp, JSON.stringify(out));
+renameSync(tmp, file);
+console.log(`Wrote ${file}: ${Object.keys(out.editions).length} contributions, ${out.people.length} contributors.`);

@@ -1,0 +1,15 @@
+[
+  {
+    "id": "chow-moser-1998",
+    "decl": "Googology.moser_lt_graham",
+    "meaning": "425115676944661580",
+    "kind": "proof outline",
+    "authors": ["Tim Chow"],
+    "published": "1998-07-07",
+    "title": "Proof that G >> M",
+    "url": "https://www-users.york.ac.uk/~ss44/cyc/b/gmproof.htm",
+    "locator": "Susan Stepney's page, Tim Chow's proof outline, final comparison and dated acknowledgment",
+    "reviewed": "2026-11-30",
+    "reviewer": "Codex (source inspection)"
+  }
+]

@@ -82,8 +82,14 @@
 
   function buildModel(g) {
     const enc = encodeURIComponent;
-    const byId = new Map(g.nodes.map((n) => [n.id, n]));
-    const nums = g.nodes.filter((n) => n.kind === "num");
+    // Older exports also carried the exact argument in the endpoint ID.
+    const nodes = g.nodes.map(n => {
+      if (typeof n.natArg !== "number" || Number.isSafeInteger(n.natArg)) return n;
+      const digits = / (\d+)$/.exec(n.id);
+      return digits ? { ...n, natArg: digits[1] } : n;
+    });
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const nums = nodes.filter((n) => n.kind === "num");
     const N = nums.length;
     const at = new Map(nums.map((n, i) => [n.id, i]));
     const isLit = (n) => n.lit != null;
@@ -371,6 +377,22 @@
         }
       }
     };
+    // Includes recorded, unproved claims. It measures the same change of status
+    // as the historical leaderboard for a single bound between existing classes.
+    const confirmedByBound = (A, B) => {
+      const i = A.ix, j = B.ix;
+      if (leqIx(i, j, false)) return 0;
+      const words = [];
+      for (let w = 0; w < W; w++) {
+        const bits = reach[j * W + w] & ~reach[i * W + w];
+        if (bits) words.push([w, bits]);
+      }
+      let total = 0;
+      visitDifference(reachT, i, j, x => {
+        for (const [w, bits] of words) total += popcount(bits & ~(reach[x * W + w] | reachT[x * W + w]));
+      });
+      return total;
+    };
     const impactOfBound = (i, j) => {
       // Common successors were already above A. Use the existing claim-inclusive
       // closure's numbering so a word intersection also excludes claimed comparisons.
@@ -507,7 +529,7 @@
     const headOf = new Map(g.heads.map((h) => [h.decl, h]));
     const edgeOf = new Map(g.edges.map((e) => [e.decl, e]));
     const nodesByHead = new Map(), edgesByHead = new Map(), derivedByDecl = new Map();
-    for (const n of g.nodes) {
+    for (const n of nodes) {
       if (n.head == null) continue;
       if (!nodesByHead.has(n.head)) nodesByHead.set(n.head, []);
       nodesByHead.get(n.head).push(n);
@@ -538,7 +560,10 @@
     };
     const edgesOfHead = (decl) => edgesByHead.get(decl) || [];
     const derivedOf = (decl) => derivedByDecl.get(decl) || [];
-    const valuesOfHead = (decl) => (nodesByHead.get(decl) || []).filter((n) => n.kind === "num" && n.natArg != null).sort((x, y) => x.natArg - y.natArg);
+    const valuesOfHead = (decl) => (nodesByHead.get(decl) || []).filter((n) => n.kind === "num" && n.natArg != null).sort((x, y) => {
+      const a = String(x.natArg), b = String(y.natArg);
+      return a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
+    });
     const classesOfHead = (decl) => [...new Set((nodesByHead.get(decl) || []).filter((n) => n.kind === "num").map((n) => classOf.get(n.id)))];
 
     // For a definition: how many theorems mention it, and how many pairs with it nothing proves.
@@ -652,7 +677,7 @@
     return {
       finiteOf, g, byId, nums, isLit, classes, sorted: classes, classOf, name, leq, below, chain, floating, span,
       nearestBelow, nearestAbove, bound, knownBounds, pairState, pairInfo, pairHref, stepsOf, counts, pairCount: counts.pairs, known,
-      task, claimedTasks, declaredClaims, topOpen, openWith, headOf, edgeOf, edgesOfHead, derivedOf, valuesOfHead, headInfo,
+      task, claimedTasks, declaredClaims, topOpen, confirmedByBound, openWith, headOf, edgeOf, edgesOfHead, derivedOf, valuesOfHead, headInfo,
       tasksOfHead, findClasses, fold, fns, fnPair, fnTasks, monoOf,
     };
   }

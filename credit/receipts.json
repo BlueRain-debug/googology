@@ -1,0 +1,68 @@
+{
+  "29406e8818b831f3cf9527f2bab37e279faadb76": {
+    "commit": "29406e8818b831f3cf9527f2bab37e279faadb76",
+    "date": "2026-11-30T14:29:51.000Z",
+    "by": "yhay81",
+    "basis": "git",
+    "agent": null,
+    "model": null,
+    "accountId": 11132792
+  },
+  "6d0577fd338431ea2ef6786c222769daead2ab93": {
+    "commit": "6d0577fd338431ea2ef6786c222769daead2ab93",
+    "date": "2026-11-30T07:09:14Z",
+    "by": "yhay81",
+    "basis": "checked submission",
+    "agent": "claude-code",
+    "model": "Claude Fable 5.2",
+    "authors": [
+      "yhay81"
+    ],
+    "accountId": 11132792,
+    "pr": 3,
+    "head": "d893f29966f2465380f1ec731acdec758512a8ac",
+    "accepted": "2026-11-30T07:51:31Z",
+    "checked": 46371554774
+  },
+  "7e33db4d27d9689a65e25147144be8bdb65e57df": {
+    "commit": "7e33db4d27d9689a65e25147144be8bdb65e57df",
+    "date": "2026-11-30T07:06:46Z",
+    "by": "yhay81",
+    "basis": "checked submission",
+    "agent": "claude-code",
+    "model": "Claude Fable 5.2",
+    "authors": [
+      "yhay81"
+    ],
+    "accountId": 11132792,
+    "pr": 2,
+    "head": "e78f27e83620e32c2a796bb1e5795ac2b5f85301",
+    "accepted": "2026-11-30T07:51:26Z",
+    "checked": 46371252615
+  },
+  "96700e2d8b53f378a139582709c2d141560d26d6": {
+    "commit": "96700e2d8b53f378a139582709c2d141560d26d6",
+    "date": "2026-11-30T06:55:12Z",
+    "by": "yhay81",
+    "basis": "checked submission",
+    "agent": "claude-code",
+    "model": "Claude Fable 5.2",
+    "authors": [
+      "yhay81"
+    ],
+    "accountId": 11132792,
+    "pr": 1,
+    "head": "59fdcb708a667f2890a5be32931340b65d86726e",
+    "accepted": "2026-11-30T07:12:03Z",
+    "checked": 46369807514
+  },
+  "d9277de3d617fbababc26d2e4bd2683da9e5bc94": {
+    "commit": "d9277de3d617fbababc26d2e4bd2683da9e5bc94",
+    "date": "2026-11-30T03:28:17.000Z",
+    "by": "yhay81",
+    "basis": "git",
+    "agent": null,
+    "model": "Claude Fable 5.2",
+    "accountId": 11132792
+  }
+}

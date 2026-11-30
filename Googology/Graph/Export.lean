@@ -129,12 +129,17 @@ def Endpoint.title (titles : Std.HashMap Name String) (e : Endpoint) : String :=
   | none, some h => fillTitle (titles.getD h h.toString) e.args
   | none, none => e.id
 
+/-- Keep small JSON integers compatible with earlier clients and preserve every digit
+of larger literal parameters when read by JavaScript. Named numbers stay symbolic. -/
+def exactNatJson (n : Nat) : Json :=
+  if n ≤ 9007199254740991 then Lean.toJson n else Json.str (toString n)
+
 def Endpoint.toJson (titles : Std.HashMap Name String) (e : Endpoint) : Json :=
   Json.mkObj [
     ("id", e.id), ("kind", e.kind), ("title", e.title titles),
     ("head", match e.head with | some h => Lean.toJson h | none => Json.null),
-    ("natArg", match e.natArg with | some k => Lean.toJson k | none => Json.null),
-    ("lit", match e.lit with | some k => Lean.toJson k | none => Json.null)]
+    ("natArg", match e.natArg with | some k => exactNatJson k | none => Json.null),
+    ("lit", match e.lit with | some k => exactNatJson k | none => Json.null)]
 
 def statusStr (proved : Bool) : String := if proved then "proved" else "claimed"
 
@@ -241,6 +246,24 @@ def proofLemmas (env : Environment) (decl : Name) : Array Name := Id.run do
     !c.isInternal && isOurs env c && (env.find? c).any fun info => info matches .thmInfo _
   return names.qsort (fun a b => Name.quickCmp a b == .lt)
 
+/-- The nearest registered theorems in the proof term, including uses inside local helpers. -/
+private def registeredProofUses (env : Environment) (registered : NameSet) (decl : Name) : Array Name := Id.run do
+  let mut seen : NameSet := {}
+  let mut found : NameSet := {}
+  let mut todo := #[decl]
+  while !todo.isEmpty do
+    let c := todo.back!
+    todo := todo.pop
+    if seen.contains c then continue
+    seen := seen.insert c
+    if c != decl && registered.contains c then
+      found := found.insert c
+    else if let some info := env.find? c then
+      if let some value := info.value? (allowOpaque := true) then
+        for d in value.getUsedConstants do
+          if Googology.Graph.isOurs env d then todo := todo.push d
+  return found.toArray.qsort (fun a b => Name.quickCmp a b == .lt)
+
 /-- The graph, and what the checker needs to know about it. -/
 structure Built where
   json : Json
@@ -254,6 +277,7 @@ def build : CoreM Built := do
   let env ← getEnv
   let nodeDecls := (nodeExt.getState env).decls
   let edgeDecls := edgeExt.getState env
+  let registered := edgeDecls.foldl (fun (s : NameSet) e => s.insert e.decl) {}
   let titles : Std.HashMap Name String :=
     nodeDecls.foldl (fun m d => m.insert d.decl d.title) {}
   let mut sources : Sources := {}
@@ -278,7 +302,8 @@ def build : CoreM Built := do
     lemmaNames := lemmas.foldl (·.insert ·) lemmaNames
     declared := declared.push <| Json.mkObj <| [
       ("lemmas", toJson lemmas),
-      ("decl", toJson e.decl), ("rel", e.rel), ("params", toJson e.params),
+      ("uses", toJson (if proved then registeredProofUses env registered e.decl else #[])),
+      ("decl", toJson e.decl), ("rel", e.rel), ("params", Json.arr (e.params.map exactNatJson)),
       ("lhs", e.lhs.id), ("rhs", e.rhs.id), ("status", status), ("meaning", meaning),
       ("source", match e.source with | some s => Json.str s | none => Json.null),
       ("axioms", toJson axioms)] ++ info

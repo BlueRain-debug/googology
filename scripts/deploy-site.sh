@@ -11,5 +11,12 @@ if [ "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" != "$revisi
   echo "The built commit differs from origin/main. Check the revision before publishing." >&2
   exit 1
 fi
+tag="proofs-$revision"
+gh release download "$tag" --repo yhay81/googology --dir "$staging" \
+  --pattern proof-register.tar.gz --pattern proof-register.sigstore.json
+gh attestation verify "$staging/proof-register.tar.gz" --repo yhay81/googology \
+  --bundle "$staging/proof-register.sigstore.json" --source-digest "$revision" \
+  --signer-workflow yhay81/googology/.github/workflows/deploy.yml
+tar -xzf "$staging/proof-register.tar.gz" -C "$staging/release" site/graph.json site/open.json site/credits.json
 npx --yes wrangler@4 deploy --config "$staging/release/wrangler.jsonc"
 node scripts/verify-site.mjs "$revision"
