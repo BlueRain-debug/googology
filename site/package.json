@@ -14,5 +14,10 @@
     "linkedom": "0.18.15",
     "vite": "8.4.0",
     "void": "1.12.2"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils@3.3.2": {
+      "esbuild": "0.28.2"
+    }
   }
 }
