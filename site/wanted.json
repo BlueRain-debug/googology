@@ -1,6 +1,15 @@
 {
   "about": "Numbers and functions that the literature names and that have no definition in the Lean library yet. Each one is a task: define it under Googology/Catalog with @[googol_node], with its source in the docstring. \"name\" is the suggested Lean name; defined entries leave the wanted list. Research plans stay visible after definition. \"needs\" says what the definition takes: \"library\" (what Googology/Notation already has), \"notation\" (a new notation, a recursive definition), \"theory\" (proving finiteness needs a theorem) or \"semantics\" (a formal model of a language or of machines). A person decides which numbers get on this list: propose one in an issue (https://github.com/yhay81/googology/issues/new?template=number.yml). A pull request that defines a number leaves this file as it is.",
   "wanted": [
+    { "name": "goucherTreeBound", "title": "Goucher’s iterated weak-tree bound", "kind": "num", "needs": "theory",
+      "about": "Apply f five times to eight, with f(n) the n-fold iterate of the unlabelled tree function at seven. This is the lower bound in Theorem 1.",
+      "source": "Adam P. Goucher, Fast-growing functions revisited (2020), Theorem 1", "url": "https://cp4space.hatsya.com/2020/07/24/fast-growing-functions-revisited/" },
+    { "name": "goucherGraphBound", "title": "Goucher’s iterated TREE bound for SSCG(3)", "kind": "num", "needs": "theory",
+      "about": "Iterate labelled TREE from three exactly TREE(TREE(3)) times, as in Theorem 4.",
+      "source": "Adam P. Goucher, Fast-growing functions revisited (2020), Theorem 4", "url": "https://cp4space.hatsya.com/2020/07/24/fast-growing-functions-revisited/" },
+    { "name": "subcubicSequenceBound", "title": "Goucher’s SSCG(2) witness length", "kind": "num", "needs": "notation",
+      "about": "The sequence of graphs reused in the proof of Theorem 4 has length 2^(3·2^95) − 9.",
+      "source": "Adam P. Goucher, Fast-growing functions revisited (2020), proof of Theorem 4", "url": "https://cp4space.hatsya.com/2020/07/24/fast-growing-functions-revisited/" },
     { "name": "weakTree", "title": "Kruskal’s weak tree function", "kind": "fn", "needs": "theory",
       "about": "Use a single vertex label and allow i+n vertices in tree i. Mark Giroux gives an explicit lower bound at n = 3.",
       "source": "Mark Giroux, A Lower Bound for Kruskal’s Weak Tree Function tree(3), Definition 4", "url": "https://arxiv.org/abs/2601.19658" },
