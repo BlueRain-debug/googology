@@ -513,15 +513,13 @@ function ladderView(shown, floats, inGap) {
     if (claimed.length) ladder.append(el("div", { class: "claim-range", style: `grid-column:${lane + 2}; grid-row:${sq.start} / ${sq.end}` }, el("i")));
   }
 
-  return {
-    drawn: drawn.length,
-    nodes: [
-      el("div", { class: "ladder-wrap" }, ladder),
-      el("div", { class: "legend" },
-        el("span", {}, el("i"), "Proved: every step on the scale is a theorem"),
-        drawn.length ? el("span", {}, el("i", { style: "width:0;height:18px;border-top:0;border-left:1.5px solid var(--ink-2)" }), "Where a number can still be, by proof") : null,
-        drawn.some((f) => f.q.lo !== f.p.lo || f.q.hi !== f.p.hi) ? el("span", {}, el("i", { class: "c" }), "Where it is if the claims hold") : null)],
-  };
+  return [
+    el("div", { class: "ladder-wrap" }, ladder),
+    el("div", { class: "legend" },
+      el("span", {}, el("i"), "Proved: every step on the scale is a theorem"),
+      drawn.length ? el("span", {}, el("i", { style: "width:0;height:18px;border-top:0;border-left:1.5px solid var(--ink-2)" }), "Where a number can still be, by proof") : null,
+      drawn.some((f) => f.q.lo !== f.p.lo || f.q.hi !== f.p.hi) ? el("span", {}, el("i", { class: "c" }), "Where it is if the claims hold") : null),
+  ];
 }
 
 // The stretch of the scale from rung lo to rung hi, with the numbers off the chain that lie in it.
@@ -543,20 +541,34 @@ function scaleView(lo, hi) {
     if (fits) inGap[p + 1]++; else wide.push(F);
   }
   const beside = wide.length > 6 ? [...wide].sort((x, y) => worth(y) - worth(x)).slice(0, 6) : wide;
-  const view = ladderView(shown, beside, inGap);
-  return { shown, inside, wide, drawn: view.drawn, nodes: view.nodes, members: [...chain.slice(lo, hi + 1), ...inside] };
+  return { shown, inside, nodes: ladderView(shown, beside, inGap), members: [...chain.slice(lo, hi + 1), ...inside] };
 }
 
-// The scale as a section of the home page.
-function scaleSection() {
-  const { chain, floating } = M, m = chain.length;
-  if (!m) return [el("p", { class: "empty" }, "No comparison is proved yet, so there is no scale to draw.")];
-  const v = scaleView(0, m - 1);
-  const all = v.shown.length === m && v.drawn === floating.length;
-  return [v.nodes, all ? null : el("p", { class: "fine", style: "margin-top:14px" },
-    `The scale has ${count(m, "number")}, and ${fmt(v.shown.length)} of them are drawn. A line between two of them opens the stretch in between. `,
-    floating.length ? `${count(floating.length, "more number")} ${floating.length === 1 ? "has" : "have"} no fixed place on it yet. ` : null,
-    el("a", { href: "#/scale" }, "Open the scale →"))];
+function scaleSection(no) {
+  // Prefer a change of family when several named rungs compete for space.
+  const named = M.chain.filter(([n]) => n.head && n.natArg == null);
+  const limit = 5;
+  const family = ([n]) => M.headOf.get(n.head)?.module;
+  const transitions = named.filter((C, i) => i === 0 || i === named.length - 1 || family(C) !== family(named[i - 1]));
+  const pool = transitions.length >= limit ? transitions : named;
+  const landmarks = pool.length <= limit ? pool : Array.from({ length: limit }, (_, i) =>
+    pool[Math.round(i * (pool.length - 1) / (limit - 1))]);
+  const heading = sec(no, "The scale", landmarks.length > 1 ? "Named numbers in proved order. Each comparison sign opens its proof." : null);
+  if (!M.chain.length) return [heading, el("p", { class: "empty" }, "No comparison is proved yet, so there is no scale to draw.")];
+
+  const marks = landmarks.map((C, i) => {
+    const item = el("li", {}, nodeLink(C[0]));
+    if (i > 0) {
+      const A = landmarks[i - 1], { sym } = M.pairInfo(A, C);
+      const label = `Proof that ${M.name(A)} ${WORD[sym]} ${M.name(C)}`;
+      item.prepend(el("a", { class: "relation", href: M.pairHref(A, C), title: label, "aria-label": label }, sym));
+    }
+    return item;
+  });
+  return [heading,
+    marks.length ? el("ol", { class: "scale-landmarks", "aria-label": "Selected numbers in proved order" }, marks)
+      : el("p", { class: "empty" }, "There are no named numbers on this scale yet."),
+    el("a", { class: "more", href: "#/scale" }, `Explore the full scale (${count(M.chain.length, "rung")}) →`)];
 }
 
 const boundsRow = (F) => {
@@ -576,7 +588,7 @@ function scalePage(aId, bId) {
     lo = i; hi = j;
   }
   const whole = lo === 0 && hi === m - 1, n = hi - lo + 1;
-  const v = m ? scaleView(lo, hi) : { nodes: [el("p", { class: "empty" }, "No comparison is proved yet, so there is no scale to draw.")], inside: floating, members: floating, shown: [], drawn: 0 };
+  const v = m ? scaleView(lo, hi) : { nodes: [el("p", { class: "empty" }, "No comparison is proved yet, so there is no scale to draw.")], inside: floating, members: floating, shown: [] };
   const folded = v.shown.length < n;
   const by = Math.ceil(4.5 * (hi - lo));
   const out = scaleHref(Math.max(0, lo - by), Math.min(m - 1, hi + by));
@@ -751,10 +763,7 @@ function homePage() {
   return {
     title: "Googology: large numbers, compared by proof",
     nodes: [hero, block,
-      sec(no(), "The scale", big
-        ? "Bigger numbers are higher. The scale is the longest chain in which every step is a theorem. It is too long to draw whole: a line between two rungs says how many numbers lie in between, and opens that stretch. A number to the right has no fixed place yet: its line covers the part of the scale where it can still be."
-        : "Bigger numbers are higher. The scale on the left is the longest chain in which every step is a theorem; each step names the theorem. A number to the right is not pinned to one place yet: its line covers the part of the scale where it can still be."),
-      scaleSection(),
+      scaleSection(no()),
       big ? null : [
         sec(no(), "The map of what is known", "Every pair of numbers, read from the row to the column. A solid cell is a theorem. The dotted ones are open: that is where the work is."),
         matrixView([...M.classes].reverse())],

@@ -281,6 +281,12 @@ ul.plain li { margin-bottom: 8px; }
 
 /* ---------- the ladder ---------- */
 
+.scale-landmarks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 0.5em; margin: 0; padding: 0; list-style: none; font: 500 clamp(24px, 2.6vw, 34px)/1.3 var(--serif); }
+.scale-landmarks li { display: flex; align-items: center; gap: 0.5em; max-width: 100%; }
+.scale-landmarks li > :last-child { overflow-wrap: anywhere; }
+.scale-landmarks .relation { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 2px; background: var(--proved-wash); color: var(--proved); font: 500 16px/1 var(--mono); text-decoration: none; }
+.scale-landmarks .relation:hover { color: var(--paper); background: var(--ink); }
+
 .ladder-wrap { overflow-x: auto; padding: 6px 0 10px; }
 .ladder { display: grid; column-gap: 34px; min-width: min-content; }
 .spine { grid-column: 1; position: relative; border-left: 2px solid var(--ink); margin-left: 6px; pointer-events: none; }

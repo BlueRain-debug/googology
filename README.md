@@ -135,9 +135,10 @@ The three generated indexes use the same revision. The repository tracks the res
 
 The site is laid out so that every page stays the same size however many numbers there are.
 
-- **The scale** is one picture at every size. It draws a dozen rungs of the longest proved chain;
-  between two rungs that are not neighbours, a folded line says how many numbers lie in between,
-  and opens that stretch as the same picture. A stretch of two dozen numbers or fewer also shows
+- **The scale** on the home page shows up to five named numbers from the longest proved chain.
+  Each comparison sign opens its proof. The full scale includes the intermediate values and the
+  numbers whose positions are still open. On long chains, a folded line opens the rungs between
+  its two ends. A stretch of two dozen numbers or fewer also shows
   every pair in it as a matrix. The address of a stretch is the two numbers at its ends.
 - **Numbers** is a register: a table, biggest first, that can be filtered by name, kind, place and
   family. A family is one Lean file; its module docstring is the head of the family's page.
