@@ -1,5 +1,6 @@
-# The checker, run on every pull request and on main. It is the same script that anyone can run
-# locally: ./scripts/check.sh. A pull request counts when this run is green.
+# The checker, run on every pull request. It is the same script that anyone can run locally:
+# ./scripts/check.sh. A pull request counts when this run is green. On main the same check runs
+# in deploy.yml, before the site is published.
 #
 # A pull request from a fork runs here with a read-only token and no secrets. Lean can run code
 # while it compiles, so nothing in this workflow may ever be given a secret or write access.
@@ -7,8 +8,6 @@ name: check
 
 on:
   pull_request:
-  push:
-    branches: [main]
 
 permissions:
   contents: read

@@ -72,7 +72,8 @@ OK: 13 proved edges, 1 claims with a source, no contradiction.
 ```
 
 This one script is the whole acceptance test for a proof. Nothing about a proof is judged by a
-person. It runs on every pull request and on `main` (`.github/workflows/check.yml`).
+person. It runs on every pull request (`.github/workflows/check.yml`) and on `main` before the site
+is published (`.github/workflows/deploy.yml`).
 
 ## The graph
 
@@ -154,13 +155,22 @@ Line style carries the status everywhere: solid for proved, dashed for claimed, 
 The site is at <https://googology.org>. `site/` is served as the static assets of a Cloudflare
 Worker; the configuration, with the domain, is in `wrangler.jsonc`.
 
+Every push to `main` publishes it: `.github/workflows/deploy.yml` runs the checker, builds the site
+and runs `wrangler deploy`. A merged theorem is on the site, under its author's name, a few minutes
+after the merge. The workflow needs two secrets of the repository: `CLOUDFLARE_API_TOKEN` (a token
+made from Cloudflare's "Edit Cloudflare Workers" template, limited to the account and to the zone
+`googology.org`) and `CLOUDFLARE_ACCOUNT_ID`. Without the token it builds the site and publishes
+nothing. The token is given to the publishing step only, never to a step that compiles Lean.
+
+By hand, from your own machine:
+
 ```
 npx wrangler login
 ./scripts/deploy-site.sh
 ```
 
-`deploy-site.sh` runs `build-site.sh` and then `npx wrangler deploy`. Lean is built on your machine;
-Cloudflare receives only the finished files.
+`deploy-site.sh` runs `build-site.sh` and then `npx wrangler deploy`. Cloudflare receives only the
+finished files.
 
 ## License
 
