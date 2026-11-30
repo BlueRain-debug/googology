@@ -351,6 +351,11 @@ ul.plain li { margin-bottom: 8px; }
 .rows { list-style: none; margin: 0; padding: 0; }
 .rows li + li { border-top: 1px solid var(--line); }
 .rows a { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 16px; align-items: center; padding: 12px 4px; text-decoration: none; }
+.task-impact { margin: 0 4px 12px; }
+.task-impact summary { cursor: pointer; color: var(--signal-ink); font-size: 0.9em; }
+.consequences { margin: 8px 0; }
+.consequences p { margin: 0; }
+.rows .consequences a { display: inline; padding: 0; text-decoration: underline; }
 .rows .pair { font: 500 19px/1.3 var(--serif); min-width: 0; }
 .rows .pair .sym { font: 400 14px var(--mono); color: var(--ink-3); padding: 0 8px; }
 .rows .go { font: 500 13px var(--sans); color: var(--signal-ink); opacity: 0; transform: translateX(-4px); transition: opacity 0.12s, transform 0.12s; }

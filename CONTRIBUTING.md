@@ -32,7 +32,7 @@ a number are judged differently.
 **A comparison is judged by the machine.** A proof about numbers that are already in the register
 is correct or it is not, and the checker says which. Such a pull request needs nobody's opinion. It
 only has to make something known that was not known before: settle a pair that was open or only
-claimed, sharpen a `≤` to `<` or `=`, compare two functions, or prove that a function increases.
+claimed, sharpen a `≤` to `<` or `=`, compare two functions, prove that a function increases, or certify finiteness.
 
 **A number is judged by a person.** Whether a number deserves a place is not something Lean can
 say. A number gets in by two steps, and a person decides each of them.
@@ -109,6 +109,20 @@ Numbers that the literature names and the library does not have yet are listed i
 Lean name. Leave the list itself as it is: the site stops showing an entry once its number is
 defined, and two pull requests then never edit the same lines. Only numbers from that list are
 accepted; see *Who decides* above for how a number gets on it.
+
+### A research contribution
+
+Some entries have a [research plan](https://googology.org/#/open/research). Each stage gives the
+contribution to send, its dependencies, and the original source. A formal model can be submitted
+under `Googology/Notation` before there is a registered number. Describe how it implements the
+source in the PR. After review a maintainer can link the accepted commit from the plan’s
+`model.reviewed` field; a registered definition also supplies a link to its model.
+
+Definitions, finite values, and comparisons advance the plan from the checked graph. A definition
+in `ℕ∞` can be submitted before its finiteness proof. Use `@[googol_edge]` on a theorem
+`x ≠ ⊤` or `Fn.AllFinite f` (every `f n ≠ ⊤`). Each proof and each comparison can be contributed
+independently once the definition is present. The plan remains accessible after that definition
+leaves the wanted list.
 
 ### A claim
 

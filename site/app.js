@@ -23,7 +23,9 @@ const short = (d) => String(d).replace(/^Googology\./, "");
 const enc = encodeURIComponent;
 const fmt = (n) => Number(n).toLocaleString("en-US");
 const count = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many || one + "s"}`;
-const fileUrl = (x) => `${REPO}/blob/main/${x.file}${x.line ? `#L${x.line}-L${x.endLine}` : ""}`;
+const fileUrl = (x) => M.g.revision
+  ? `${REPO}/blob/${M.g.revision}/${x.file}${x.line ? `#L${x.line}-L${x.endLine}` : ""}`
+  : null;
 const plain = (text) => String(text || "").replace(/[`*]/g, "").replace(/\s+/g, " ").trim();
 const firstSentence = (text) => {
   const t = plain(text);
@@ -135,6 +137,7 @@ function edgeText(e) {
   if (e.rel === "le") return `${L} ≤ ${R}`;
   if (e.rel === "lt") return `${L} < ${R}`;
   if (e.rel === "eq") return `${L} = ${R}`;
+  if (e.rel === "finite") return M.byId.get(e.lhs)?.kind === "fn" ? `Every value of ${L} is finite` : `${L} is finite`;
   if (e.rel === "mono") return `${L} never decreases as n grows`;
   if (e.rel === "strictMono") return `${L} is strictly increasing in n`;
   const N = e.params[0];
@@ -145,8 +148,15 @@ function edgeText(e) {
 }
 
 const classNames = (C) => C.map((n, i) => [i ? " = " : null, nodeLink(n)]);
-const classList = (Cs, none, most = 8) => (Cs.length
-  ? [Cs.slice(0, most).map((C, i) => [i ? ", " : null, nodeLink(C[0])]), Cs.length > most ? el("span", { class: "muted" }, ` and ${fmt(Cs.length - most)} more`) : null]
+function boundLink(C, D) {
+  const b = M.bound(C, D);
+  const evidence = b.theorems.length ? b.theorems.map(short).join(", ") : "arithmetic";
+  const statement = `${M.name(C)} ${b.relation} ${b.title}`;
+  return el("a", { href: b.page, title: `${statement} — ${evidence}`, "aria-label": `Proof of ${statement}` }, b.relation, " ", nm(b.title));
+}
+const boundList = (C, neighbours, none, most = 8) => (neighbours.length
+  ? [neighbours.slice(0, most).map((D, i) => [i ? ", " : null, boundLink(C, D)]),
+    neighbours.length > most ? el("span", { class: "muted" }, ` and ${fmt(neighbours.length - most)} more`) : null]
   : el("span", { class: "muted" }, none));
 
 // A long list is drawn a part at a time, so a page stays light however long the list grows.
@@ -231,11 +241,22 @@ function picker(label, onPick, placeholder = "Type a name…") {
 }
 
 const relSym = (t) => (t.kind === "claimed" ? (t.rel === "lt" ? "<" : t.rel === "eq" ? "=" : "≤") : "?");
+function boundConsequences(A, B, direction) {
+  const examples = direction.examples.map(({ lo, hi }) =>
+    el("a", { href: M.pairHref(lo, hi) }, nm(M.name(lo)), " ≤ ", nm(M.name(hi))));
+  return el("div", { class: "consequences" },
+    el("p", {}, "If ", nm(M.name(A)), " ≤ ", nm(M.name(B)), ", ",
+      el("strong", {}, count(direction.count, "open pair")), direction.count === 1 ? " is settled." : " are settled."),
+    examples.length ? el("p", { class: "fine" }, "Including ", examples.flatMap((link, i) => i ? [", ", link] : [link]), ".") : null);
+}
 function taskItem(t) {
   return el("li", {}, el("a", { href: t.href },
     el("span", { class: "pair" }, nm(M.name(t.A)), sym(relSym(t)), nm(M.name(t.B))),
     status(t.kind, t.kind === "claimed" ? "Claimed" : "Not compared"),
-    el("span", { class: "go" }, "Prove it →")));
+    el("span", { class: "go" }, "Prove it →")),
+    t.kind === "open" && Math.max(t.forward.count, t.reverse.count) > 1
+      ? el("details", { class: "task-impact" }, el("summary", {}, "Comparisons this proof could settle"),
+          boundConsequences(t.A, t.B, t.forward), boundConsequences(t.B, t.A, t.reverse)) : null);
 }
 const taskList = (ts) => el("ul", { class: "rows" }, ts.map(taskItem));
 function pagedTasks(ts, step = 25) {
@@ -464,10 +485,11 @@ function ladderView(shown, floats, inGap) {
   ladder.append(el("div", { class: "zone", style: `grid-row:${lastRow}` }, tag("smaller")));
 
   for (const { F, p, q, sp, sq, lane } of drawn) {
-    const known = [p.lo != null ? `above ${M.name(chain[p.lo])}` : null, p.hi != null ? `below ${M.name(chain[p.hi])}` : null].filter(Boolean);
+    const boundText = (rung) => `${M.pairInfo(F, chain[rung]).sym} ${M.name(chain[rung])}`;
+    const known = [p.lo != null ? boundText(p.lo) : null, p.hi != null ? boundText(p.hi) : null].filter(Boolean);
     const claimed = [];
-    if (q.lo !== p.lo && q.lo != null) claimed.push(`above ${M.name(chain[q.lo])}`);
-    if (q.hi !== p.hi && q.hi != null) claimed.push(`below ${M.name(chain[q.hi])}`);
+    if (q.lo !== p.lo && q.lo != null) claimed.push(boundText(q.lo));
+    if (q.hi !== p.hi && q.hi != null) claimed.push(boundText(q.hi));
     const href = F[0].head ? headHref(F[0].head) : null;
     ladder.append(el(href ? "a" : "div", { class: "dim" + (p.hi == null ? " no-top" : "") + (p.lo == null ? " no-bot" : ""), href, style: `grid-column:${lane + 2}; grid-row:${sp.start} / ${sp.end}` },
       p.hi != null ? el("i", { class: "cap t" }) : null, p.lo != null ? el("i", { class: "cap b" }) : null,
@@ -526,8 +548,8 @@ function scaleSection() {
 const boundsRow = (F) => {
   const p = spanOf(F), none = (what) => el("span", { class: "muted" }, what);
   return el("tr", {}, el("td", { class: "stmt" }, classNames(F)),
-    el("td", {}, p.lo != null ? nodeLink(M.chain[p.lo][0]) : none("nothing on the scale")),
-    el("td", {}, p.hi != null ? nodeLink(M.chain[p.hi][0]) : none("nothing on the scale")));
+    el("td", {}, p.lo != null ? boundLink(F, M.chain[p.lo]) : none("nothing on the scale")),
+    el("td", {}, p.hi != null ? boundLink(F, M.chain[p.hi]) : none("nothing on the scale")));
 };
 
 function scalePage(aId, bId) {
@@ -551,7 +573,7 @@ function scalePage(aId, bId) {
   const show = (text) => {
     const ts = terms(text);
     const hits = ts.length ? off.filter((F) => { const hay = M.fold(F.map((x) => x.title).join(" ")); return ts.every((t) => hay.includes(t)); }) : off;
-    list.replaceChildren(...(hits.length ? table(["Number", "Proved bigger than", "Proved smaller than"], hits, boundsRow, 30) : [el("p", { class: "empty" }, "No number by that name here.")]));
+    list.replaceChildren(...(hits.length ? table(["Number", "Proved lower bound", "Proved upper bound"], hits, boundsRow, 30) : [el("p", { class: "empty" }, "No number by that name here.")]));
   };
   show("");
 
@@ -569,8 +591,8 @@ function scalePage(aId, bId) {
         matrixView(members)] : null,
       off.length ? [
         sec("", `No fixed place yet (${fmt(off.length)})`, whole
-          ? "These numbers are not on the scale: for each, at least one rung is neither proved bigger nor proved smaller. Each line gives the closest rungs that are."
-          : "These numbers are proved to lie in this stretch, and not at which place in it. Each line gives the closest rungs proved below and above."),
+          ? "Each number has a rung it has not been compared with. The table links its closest proved bounds to their proofs."
+          : "Each number lies within this stretch. The table links its closest proved bounds to their proofs."),
         off.length > 12 ? el("div", { class: "controls" }, filterField("Filter by name…", show)) : null,
         sheet(null, list)] : null],
   };
@@ -676,7 +698,7 @@ function homePage() {
   const start = el("div", { class: "cols" },
     el("section", { class: "sheet" }, tag("Claims waiting for a proof"),
       claimedTasks.length ? taskList(claimedTasks.slice(0, 6)) : el("p", { class: "empty" }, "Every recorded claim has a proof."),
-      el("p", { class: "fine", style: "margin-top:12px" }, "The literature says which one is bigger, and the claim is kept with its source. What is missing is the Lean proof."),
+      el("p", { class: "fine", style: "margin-top:12px" }, "Each claim gives the recorded comparison and its source. A Lean proof would settle it."),
       claimedTasks.length > 6 ? el("a", { class: "more", href: "#/open" }, `All ${fmt(claimedTasks.length)} claims →`) : null),
     el("section", { class: "sheet open" }, tag("Pairs nobody has compared"),
       openTasks.length ? taskList(openTasks) : el("p", { class: "empty" }, "Every pair is settled."),
@@ -722,7 +744,7 @@ function homePage() {
       big ? null : [
         sec(no(), "The map of what is known", "Every pair of numbers, read from the row to the column. A solid cell is a theorem. The dotted ones are open: that is where the work is."),
         matrixView([...M.classes].reverse())],
-      sec(no(), "Where to start", counts.open > 6 ? "Each line is one theorem that nobody has proved here yet. The open pairs listed first are the ones whose proof would settle the most other pairs." : "Each line is one theorem that nobody has proved here yet."),
+      sec(no(), "Where to start", counts.open > 6 ? "Each line is one theorem that nobody has proved here yet. Expand a pair to see which other comparisons each direction would settle." : "Each line is one theorem that nobody has proved here yet."),
       start, wantedLine,
       sec(no(), "The numbers", featured.length < g.heads.length
         ? `Each one is a definition in Lean with a page of its own: what it is, where it comes from, and everything proved about it. These are the ${fmt(featured.length)} with the most theorems.`
@@ -756,9 +778,9 @@ function placeOf(h) {
   if (!C) return muted("Not compared yet");
   const p = M.chainPos.get(C);
   if (p != null) return el("a", { href: scaleHrefFor(C) }, `Rung ${fmt(m - p)} of ${fmt(m)}`);
-  const s = spanOf(C), lo = s.lo != null && M.chain[s.lo][0], hi = s.hi != null && M.chain[s.hi][0];
+  const s = spanOf(C), lo = s.lo != null && M.chain[s.lo], hi = s.hi != null && M.chain[s.hi];
   if (!lo && !hi) return status("open", "No bound proved yet");
-  return el("span", {}, lo && hi ? "Between " : lo ? "Above " : "Below ", lo ? nodeLink(lo) : null, lo && hi ? " and " : null, hi ? nodeLink(hi) : null);
+  return el("span", {}, lo ? boundLink(C, lo) : null, lo && hi ? ", " : null, hi ? boundLink(C, hi) : null);
 }
 const onScale = (h) => { const C = h.kind !== "fn" && M.classOf.get(h.decl); return C ? M.chainPos.has(C) : null; };
 
@@ -804,7 +826,7 @@ function numbersPage(key) {
     nodes: [
       fam
         ? pageHead([el("a", { href: "#/numbers" }, "Numbers"), "Family"], nm(fam.title), fam.about ? doc(plain(fam.about)) : `The numbers defined in ${fam.file}.`,
-            [el("a", { href: `${REPO}/blob/main/${fam.file}`, rel: "noopener" }, el("code", {}, fam.file))])
+            [el("a", { href: fileUrl(fam), rel: "noopener" }, el("code", {}, fam.file))])
         : pageHead(null, "Numbers", [`${count(hs.length, "definition")} in Lean so far: single numbers, and functions that give a number for each n. To add one, see `, el("a", { href: "#/contribute" }, "Contribute"), "."]),
       !fam && fams.length > 1 && fams.length <= 12 ? el("div", { class: "chips" }, tag("Families"), fams.map((f) => el("a", { href: `#/numbers/${enc(f.key)}` }, nm(f.title), el("span", {}, fmt(mine(f))))) ) : null,
       el("div", { class: "controls" },
@@ -828,11 +850,11 @@ function versusList(C) {
   };
   if (!isBig()) return el("ul", { class: "versus" }, [...M.classes].reverse().map((D) => (D === C ? me : line(D))));
   const above = M.nearestAbove(C), below = M.nearestBelow(C), k = M.known(C);
-  const more = (n, what) => (n > 0 ? el("li", { class: "skip" }, el("div", {}, sym("⋮"), el("span", { class: "nm" }, `${count(n, "more number")} proved ${what}`))) : null);
+  const more = (n, what) => (n > 0 ? el("li", { class: "skip" }, el("div", {}, sym("⋮"), el("span", { class: "nm" }, count(n, "more " + what)))) : null);
   const go = picker("Compare with another number", (D) => { if (D !== C) location.hash = M.pairHref(C, D); }, "Compare with any number…");
   return [
-    el("ul", { class: "versus" }, more(k.above - Math.min(8, above.length), "bigger"), above.slice(0, 8).reverse().map(line), me, below.slice(0, 8).map(line), more(k.below - Math.min(8, below.length), "smaller")),
-    el("div", { class: "meta-row" }, status("proved", `Smaller than ${fmt(k.above)}`), status("proved", `Bigger than ${fmt(k.below)}`), k.unsettled ? status("open", `${fmt(k.unsettled)} not settled`) : null),
+    el("ul", { class: "versus" }, more(k.above - Math.min(8, above.length), "upper bound"), above.slice(0, 8).reverse().map(line), me, below.slice(0, 8).map(line), more(k.below - Math.min(8, below.length), "lower bound")),
+    el("div", { class: "meta-row" }, status("proved", count(k.above, "upper bound")), status("proved", count(k.below, "lower bound")), k.unsettled ? status("open", `${fmt(k.unsettled)} not settled`) : null),
     go.node,
   ];
 }
@@ -841,6 +863,7 @@ function numberPage(key) {
   const h = M.headShort.get(key);
   if (!h) return notFound(`There is no number called “${key}” in the register.`);
   const edges = M.edgesOfHead(h.decl);
+  const finite = M.finiteOf(h.decl);
   const { proved, open } = M.headInfo(h.decl);
   const tasks = open ? M.tasksOfHead(h.decl, 4) : [];
   const isFn = h.kind === "fn";
@@ -853,22 +876,24 @@ function numberPage(key) {
   if (!isFn && C) {
     main.push(sheet(isBig() ? `${h.title} and its closest neighbours` : `${h.title} against every other number`, versusList(C),
       el("p", { class: "fine", style: "margin-top:12px" }, isBig()
-        ? "The lines are the closest numbers proved bigger and smaller. Read each from this number: “<” means it is the smaller one."
+        ? "Each line links a proved bound to its proof. Read the sign from this number: “≤” means it is at most the number on that line."
         : "Read each line from this number: “<” means it is the smaller one. Every line opens the proof, or the task of proving it.")));
   } else if (isFn) {
     const values = M.valuesOfHead(h.decl);
-    main.push(sheet(`Values that appear in the graph (${fmt(values.length)})`, values.length ? table(["Value", "Proved bigger than", "Proved smaller than"], values, (n) => {
+    main.push(sheet(`Values that appear in the graph (${fmt(values.length)})`, values.length ? table(["Value", "Proved lower bound", "Proved upper bound"], values, (n) => {
       const D = M.classOf.get(n.id);
       const same = D.filter((x) => x.id !== n.id);
       return el("tr", {},
         el("td", { class: "stmt" }, nm(n.title), same.length ? el("span", { class: "muted" }, " = ", same.map((x, i) => [i ? " = " : null, nodeLink(x)])) : null),
-        el("td", {}, classList(M.nearestBelow(D).slice(0, 4), "nothing yet")),
-        el("td", {}, classList(M.nearestAbove(D).slice(0, 4), "nothing yet")));
+        el("td", {}, boundList(D, M.nearestBelow(D), "nothing yet", 4)),
+        el("td", {}, boundList(D, M.nearestAbove(D), "nothing yet", 4)));
     }, 30) : el("p", { class: "empty" }, "No value of this function appears in a comparison yet.")));
   }
   main.push(sheet(`Theorems that mention it (${fmt(edges.length)})`, edges.length ? edgeTable(edges) : el("p", { class: "empty" }, "No theorem about it yet.")));
 
   const side = [];
+  const research = M.research.find((p) => p.name === key);
+  if (research) side.push(sheet("Research plan", el("a", { href: researchHref(research.name) }, "See contributions, dependencies and evidence →")));
   if (open) side.push(el("section", { class: "sheet open" }, tag("Put your agent on this number"),
     el("p", {}, `${count(open, "comparison")} with it ${open === 1 ? "is" : "are"} still open. Hand your agent this line:`),
     cmdLine(`Read ${JOIN} and prove an open comparison about ${short(h.decl)}.`),
@@ -877,6 +902,8 @@ function numberPage(key) {
   side.push(sheet("Details", el("dl", { class: "facts" },
     el("dt", {}, "Lean name"), el("dd", {}, el("code", {}, h.decl)),
     el("dt", {}, "Kind"), el("dd", {}, isFn ? "Function ℕ → ℕ∞" : "Number in ℕ∞"),
+    el("dt", {}, isFn ? "Finite at every input" : "Finiteness"),
+    el("dd", {}, finite ? el("a", { href: theoremHref(finite.decl) }, finite.status === "proved" ? "Proved in Lean" : "Claim with a source") : "No finiteness theorem registered"),
     creditFacts(h.decl, "Defined by"),
     el("dt", {}, "Source"), el("dd", {}, el("a", { href: fileUrl(h), rel: "noopener" }, `${h.file}:${h.line}`)),
     M.familyOf.has(h.module) ? [el("dt", {}, "Family"), el("dd", {}, el("a", { href: `#/numbers/${enc(M.familyOf.get(h.module).key)}` }, nm(M.familyOf.get(h.module).title)))] : null,
@@ -901,16 +928,42 @@ function numberPage(key) {
 const NEEDS = {
   library: ["Ready to define", "The library already has the notation it takes."],
   notation: ["New notation", "It takes a notation or a recursive definition that the library does not have yet."],
-  theory: ["Needs a theorem", "It is well defined only by a theorem that has to be proved or assumed first."],
+  theory: ["Needs a theorem", "The function may be defined in ℕ∞ before its finiteness is proved."],
   semantics: ["Needs a formal model", "It takes a formal model of machines or of a language."],
 };
+const researchHref = (name) => "#/research/" + enc(name);
+const stageLabel = { ready: "Ready", waiting: "Waiting", reviewed: "Reviewed", implemented: "Included in definition", defined: "Defined", proved: "Proved", claimed: "Claimed" };
+
+function researchSection() {
+  if (!M.research.length) return null;
+  return [el("div", { id: "open-research" }, sec("", "Research projects", "Each project has a source, contributions you can take separately, and links to completed work.")),
+    sheet(null, table(["Project", "Completed", "Available contributions"], M.research, (p) => el("tr", {},
+      el("td", {}, el("a", { href: researchHref(p.name) }, nm(p.title))),
+      el("td", {}, `${p.stages.filter((s) => s.complete).length} / ${p.stages.length}`),
+      el("td", {}, p.stages.filter((s) => !s.waitingFor.length && !s.complete).map((s) => s.title).join(", ") || "—"))))];
+}
+
+function researchPage(key) {
+  const p = M.research.find((project) => project.name === key);
+  if (!p) return notFound("There is no such research plan.");
+  const titleOf = (id) => p.stages.find((stage) => stage.id === id).title;
+  return { title: `${p.title} research plan · Googology`, nav: "open", nodes: [
+    pageHead([el("a", { href: "#/open/research" }, "Research projects")], nm(p.title), null),
+    sheet("Source", el("a", { href: p.url, rel: "noopener" }, p.source)),
+    ...p.stages.map((s) => sheet(s.title, el("p", {}, s.contribution),
+      el("p", { class: "fine" }, el("strong", {}, stageLabel[s.status]), s.after.length ? " · Depends on " + s.after.map(titleOf).join(", ") : null,
+        s.evidence ? [" · ", el("a", { href: s.evidence.href }, s.evidence.label)] : null),
+      !s.complete && !s.waitingFor.length ? cmdLine(`Read ${JOIN} and contribute the "${s.title}" stage of ${p.title}. See https://googology.org/${researchHref(p.name)}.`) : null)),
+  ] };
+}
+
 // The numbers that have no definition yet, from wanted.json.
 function wantedSection() {
   const all = M.wanted;
   if (!all.length) return null;
   const out = el("div");
   const row = (w) => el("tr", {},
-    el("td", { class: "stmt" }, nm(w.title), w.kind === "fn" ? el("span", { class: "tag kind" }, "Function") : null, el("div", { class: "blurb full" }, doc(w.about))),
+    el("td", { class: "stmt" }, w.research ? el("a", { href: researchHref(w.name) }, nm(w.title)) : nm(w.title), w.kind === "fn" ? el("span", { class: "tag kind" }, "Function") : null, el("div", { class: "blurb full" }, doc(w.about))),
     el("td", {}, el("span", { class: "st " + (w.needs === "library" ? "proved" : "claimed"), title: (NEEDS[w.needs] || [])[1] }, (NEEDS[w.needs] || [w.needs])[0])),
     el("td", {}, el("code", {}, w.name)),
     el("td", {}, w.url ? el("a", { href: w.url, rel: "noopener" }, w.source) : w.source));
@@ -960,7 +1013,7 @@ function openPage(withId) {
     const { total: n, tasks } = M.openWith(C, 200);
     const mine = claimedTasks.filter((t) => t.A === C || t.B === C);
     one.replaceChildren(
-      sec("", `Open with ${M.name(C)} (${fmt(n + mine.length)})`, n > tasks.length ? `The ${fmt(tasks.length)} whose proof would settle the most are listed.` : null),
+      sec("", `Open with ${M.name(C)} (${fmt(n + mine.length)})`, n > tasks.length ? `Showing ${fmt(tasks.length)} candidates, ranked by the smaller of the two possible gains.` : null),
       mine.length + tasks.length ? sheet(null, pagedTasks([...mine, ...tasks])) : el("p", { class: "empty" }, "Every pair with this number is settled."));
   };
   const pick = picker("The open comparisons of one number", showOne, "The open comparisons of one number…");
@@ -972,8 +1025,8 @@ function openPage(withId) {
   const looseRow = (F) => {
     const p = spanOf(F), t = M.openWith(F, 1).tasks[0], none = (what) => el("span", { class: "muted" }, what);
     return el("tr", {}, el("td", { class: "stmt" }, classNames(F)),
-      el("td", {}, p.lo != null ? nodeLink(M.chain[p.lo][0]) : none("nothing yet")),
-      el("td", {}, p.hi != null ? nodeLink(M.chain[p.hi][0]) : none("nothing yet")),
+      el("td", {}, p.lo != null ? boundLink(F, M.chain[p.lo]) : none("nothing yet")),
+      el("td", {}, p.hi != null ? boundLink(F, M.chain[p.hi]) : none("nothing yet")),
       el("td", {}, t ? el("a", { class: "go", href: t.href }, "against ", nm(M.name(t.A === F ? t.B : t.A)), " →") : none("nothing open")));
   };
   const figure = (n, label, href) => el("a", { href }, el("b", {}, fmt(n)), el("span", {}, label));
@@ -987,24 +1040,25 @@ function openPage(withId) {
         figure(floating.length, floating.length === 1 ? "number with no fixed place" : "numbers with no fixed place", "#/open/places"),
         figure(counts.open, counts.open === 1 ? "pair nobody has compared" : "pairs nobody has compared", "#/open/pairs"),
         fnLeft ? figure(fnLeft, fnLeft === 1 ? "pair of functions nobody has compared" : "pairs of functions nobody has compared", "#/open/functions") : null,
+        M.research.length ? figure(M.research.length, "research projects", "#/open/research") : null,
         M.wanted.length ? figure(M.wanted.length, M.wanted.length === 1 ? "number waiting for a definition" : "numbers waiting for a definition", "#/open/wanted") : null),
       el("div", { class: "sheet open", style: "margin-bottom:8px" }, tag("With an agent"),
         el("p", {}, "This line is enough to start. The agent picks one of the comparisons below, proves it and prepares the pull request."),
         cmdLine(`Read ${JOIN} and follow it.`)),
       C0 ? one : null,
       el("div", { id: "open-claims" }, sec("", `Claims waiting for a proof (${fmt(claimedTasks.length)})`, counts.claimed > claimedTasks.length
-        ? `The literature says which one is bigger. The Lean proof is missing. Together these claims would settle ${count(counts.claimed, "pair")}.`
-        : "The literature says which one is bigger. The Lean proof is missing.")),
+        ? `These comparisons have sources and await Lean proofs. Together these claims would settle ${count(counts.claimed, "pair")}.`
+        : "These comparisons have sources and await Lean proofs.")),
       claimedTasks.length ? sheet(null, pagedTasks(claimedTasks)) : el("p", { class: "empty" }, "Every recorded claim has a proof."),
-      el("div", { id: "open-places" }, sec("", `Numbers with no fixed place (${fmt(floating.length)})`, "Each of these is not yet proved bigger or smaller than every number on the scale. The table gives the closest rungs that are proved, and the comparison whose proof would settle the most.")),
-      loose.length ? sheet(null, table(["Number", "Proved bigger than", "Proved smaller than", "Compare next"], loose, looseRow, 20)) : el("p", { class: "empty" }, "Every number has its place on the scale."),
+      el("div", { id: "open-places" }, sec("", `Numbers with no fixed place (${fmt(floating.length)})`, "These numbers have not been compared with every rung. Each row links the closest proved bounds and a comparison to work on.")),
+      loose.length ? sheet(null, table(["Number", "Proved lower bound", "Proved upper bound", "Compare next"], loose, looseRow, 20)) : el("p", { class: "empty" }, "Every number has its place on the scale."),
       el("div", { id: "open-pairs" }, sec("", `Pairs nobody has compared (${fmt(counts.open)})`, ranked
-        ? `No proof and no recorded claim. Listed are the ${fmt(top.length)} whose proof would settle the most other pairs. For the pairs of one number, choose it here.`
-        : "No proof and no recorded claim. Finding out which one is bigger is part of the task.")),
+        ? `Showing ${fmt(top.length)} candidates, ranked by the smaller of the two gains. Expand a pair to see what follows from each possible bound.`
+        : "Expand a pair to see what follows from each possible bound. Each count includes the pair itself.")),
       ranked && !C0 ? [el("div", { class: "controls" }, pick.node), one] : null,
       top.length ? sheet(null, pagedTasks(top)) : el("p", { class: "empty" }, "Every pair is settled."),
       functionSection(),
-      wantedSection()],
+      wantedSection(), researchSection()],
   };
 }
 
@@ -1066,13 +1120,14 @@ function pairPage(aId, bId) {
   const t = M.task(A, B);
   const claim = t && t.claims[0];
   const [lo, hi] = info.lo ? [info.lo[0], info.hi[0]] : [a, b];
-  const stmt = `${leanExpr(lo)} < ${leanExpr(hi)}`;
-  const skeleton = `@[googol_edge]\ntheorem ${leanName(lo)}_lt_${leanName(hi)} : ${stmt} := by\n  sorry`;
   const isClaim = info.state === "claimed";
+  const relation = isClaim ? t.rel : "lt";
+  const stmt = `${leanExpr(lo)} ${relation === "lt" ? "<" : relation === "le" ? "≤" : "="} ${leanExpr(hi)}`;
+  const skeleton = `@[googol_edge]\ntheorem ${leanName(lo)}_${relation}_${leanName(hi)} : ${stmt} := by\n  sorry`;
   const known = (C) => el("dl", { class: "facts" },
-    el("dt", {}, "Smaller than"), el("dd", {}, classList(M.nearestAbove(C), "nothing proved yet")),
+    el("dt", {}, "Upper bounds"), el("dd", {}, boundList(C, M.nearestAbove(C), "nothing proved yet")),
     el("dt", {}, "It is"), el("dd", {}, el("strong", {}, classNames(C))),
-    el("dt", {}, "Bigger than"), el("dd", {}, classList(M.nearestBelow(C), "nothing proved yet")));
+    el("dt", {}, "Lower bounds"), el("dd", {}, boundList(C, M.nearestBelow(C), "nothing proved yet")));
   const steps = isClaim ? M.stepsOf(info) : [];
 
   const main = [];
@@ -1082,6 +1137,9 @@ function pairPage(aId, bId) {
           : el("p", { class: "fine" }, "This follows from recorded claims, so no statement for it exists yet. Add the theorem above."))
     : sheet("The statement to prove, in one direction or the other", codeBlock(skeleton),
         el("p", { class: "fine" }, "Nobody has recorded which one is bigger. If it turns out the other way round, prove ", el("code", {}, `${leanExpr(hi)} < ${leanExpr(lo)}`), " instead. A theorem with ", el("code", {}, "≤"), " or ", el("code", {}, "="), " settles the pair as well.")));
+  if (!isClaim) main.push(sheet("Comparisons this proof could settle",
+    boundConsequences(A, B, t.forward), boundConsequences(B, A, t.reverse),
+    el("p", { class: "fine" }, "Each count includes this pair and uses only proved results. An equality gives both groups.")));
   if (steps.length > 1) main.push(sheet("How it follows if the claims hold", pathList(info.lo[0].id, steps)));
   main.push(el("div", { class: "cols" }, sheet(`Known about ${M.name(A)}`, known(A)), sheet(`Known about ${M.name(B)}`, known(B))));
   main.push(sheet("How to send it", el("ol", { class: "steps" },
@@ -1093,7 +1151,7 @@ function pairPage(aId, bId) {
   const side = [
     el("section", { class: "sheet open" }, tag("Put your agent on it"),
       el("p", {}, "Hand your agent this line. The file it points to explains the setup, the rules and how to send the proof."),
-      cmdLine(`Read ${JOIN} and prove: ${isClaim && claim ? short(claim.decl) : stmt}`)),
+      cmdLine(isClaim && claim ? `Read ${JOIN} and prove ${short(claim.decl)}.` : `Read ${JOIN} and determine the comparison between ${leanExpr(lo)} and ${leanExpr(hi)}. Prove the direction that holds.`)),
     sheet("Details", el("dl", { class: "facts" },
       el("dt", {}, "Status"), el("dd", {}, isClaim ? status("claimed") : status("open", "Open, not compared")),
       isClaim ? [el("dt", {}, "Source"), el("dd", {}, claim && claim.source ? claim.source : "follows from other claims")] : null,
@@ -1287,7 +1345,7 @@ function contributePage() {
 
       sec("03", "What counts", "Lean decides whether a proof counts. A person looks only at what Lean cannot judge: whether a number belongs here, and whether its definition says what its source says."),
       sheet(null, el("ul", { class: "plain" },
-        el("li", {}, el("strong", {}, "The statement has a fixed shape. "), c("a ≤ b"), ", ", c("a < b"), " or ", c("a = b"), " between numbers; ", c("Fn.LeFrom N f g"), " or ", c("Fn.LeAffine N a b f g"), " between functions; ", c("Monotone f"), " or ", c("StrictMono f"), ". Anything else is rejected when it is registered, so the graph stays machine-readable."),
+        el("li", {}, el("strong", {}, "The statement has a fixed shape. "), c("a ≤ b"), ", ", c("a < b"), " or ", c("a = b"), " between numbers; ", c("Fn.LeFrom N f g"), " or ", c("Fn.LeAffine N a b f g"), " between functions; ", c("Monotone f"), ", ", c("StrictMono f"), ", ", c("a ≠ ⊤"), " or ", c("Fn.AllFinite f"), ". Anything else is rejected when it is registered, so the graph stays machine-readable."),
         el("li", {}, el("strong", {}, "The proof is complete. "), "No ", c("sorry"), ", and no axioms beyond ", c("propext"), ", ", c("Classical.choice"), " and ", c("Quot.sound"), ". That rules out ", c("native_decide"), "."),
         el("li", {}, el("strong", {}, "A claim names its source. "), "A statement without a proof and without a source is refused."),
         el("li", {}, el("strong", {}, "Nothing contradicts. "), "If the edges ever imply that a number is smaller than itself, the check fails."),
@@ -1318,6 +1376,7 @@ function setupSearch() {
     items = [];
     for (const h of M.g.heads) items.push({ type: h.kind === "fn" ? "Function" : "Number", title: h.title, sub: short(h.decl), href: headHref(h.decl), hay: fold(`${h.title} ${h.decl} ${plain(h.doc)}`) });
     for (const p of M.credits.people) items.push({ type: "Person", title: "@" + p.login, sub: count(p.theorems, "theorem"), href: personHref(p.login), hay: fold(p.login) });
+    for (const p of M.research) items.push({ type: "Research", title: p.title, sub: "research plan", href: researchHref(p.name), hay: fold(p.title + " research " + p.name) });
     for (const w of M.wanted) items.push({ type: "Wanted", title: w.title, sub: "no definition yet", href: "#/open/wanted", hay: fold(`${w.title} ${w.name} ${w.about}`) });
     for (const f of M.families) items.push({ type: "Family", title: f.title, sub: f.key, href: `#/numbers/${enc(f.key)}`, hay: fold(`${f.title} ${f.module} ${plain(f.about)}`) });
     for (const t of [...M.claimedTasks, ...M.topOpen(200)]) { const title = `${M.name(t.A)} ${relSym(t)} ${M.name(t.B)}`; items.push({ type: "Open", title, sub: t.kind === "claimed" ? "claimed" : "not compared", href: t.href, hay: fold(title + " open vs") }); }
@@ -1374,9 +1433,10 @@ function route() {
   if (!page) view = homePage();
   else if (page === "numbers") view = numbersPage(a);
   else if (page === "n" && a) view = numberPage(a);
+  else if (page === "research" && a) view = researchPage(a);
   else if (page === "scale" || page === "map" || page === "ladder") view = page === "scale" ? scalePage(a, b) : scalePage();
   else if (page === "open" && a === "with" && b) view = openPage(b);
-  else if (page === "open" && !b && ["claims", "places", "pairs", "functions", "wanted"].includes(a)) view = { ...openPage(), anchor: "open-" + a };
+  else if (page === "open" && !b && ["claims", "places", "pairs", "functions", "wanted", "research"].includes(a)) view = { ...openPage(), anchor: "open-" + a };
   else if (page === "people") view = peoplePage();
   else if (page === "a" && a) view = personPage(a);
   else if ((page === "pair" || page === "open") && a && b) view = pairPage(a, b);
@@ -1417,9 +1477,16 @@ Promise.all([
   extra("credits.json"), extra("wanted.json")])
   .then(([g, credits, wanted]) => {
     M = buildModel(g);
+    if (g.revision) {
+      document.getElementById("source-version").append(" Source revision ",
+        el("a", { href: `${REPO}/commit/${g.revision}` }, g.revision.slice(0, 10)), ".");
+    }
+    if (credits && credits.revision !== g.revision) credits = null;
     M.credits = { people: (credits && credits.people) || [], decls: (credits && credits.decls) || {} };
     const defined = new Set(g.heads.map((h) => short(h.decl)));
-    M.wanted = ((wanted && wanted.wanted) || []).filter((w) => !defined.has(w.name));
+    const listed = wanted?.wanted || [];
+    M.wanted = listed.filter((w) => !defined.has(w.name));
+    M.research = researchProjects(M, listed);
     M.byPerson = new Map(M.credits.people.map((p) => [p.login, { theorems: [], numbers: [], claims: [] }]));
     const give = (login, field, x) => { const b = M.byPerson.get(login); if (b) b[field].push(x); };
     for (const h of g.heads) { const c = M.credits.decls[h.decl]; if (c) give(c.by, "numbers", h); }

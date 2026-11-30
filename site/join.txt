@@ -30,8 +30,15 @@ Repository: https://github.com/yhay81/googology
    - "open" are pairs of numbers that nobody has compared at all. Each has a "skeleton"
      of the theorem and what is already proved about both numbers ("known"). The
      direction is not known: work out which one is bigger first, and exchange the two
-     sides if it is the other one. The pairs whose proof would settle the most other
-     pairs come first. The file lists the first few hundred; "counts" has the totals.
+     sides if it is the other one. In "impact", "ifALeB" and "ifBLeA" group the open
+     pairs settled by one bound or its reverse. Each count includes the proposed pair;
+     up to six other consequences are listed. Look in existing proofs for a stronger
+     intermediate bound that could settle the group. Only the first few hundred
+     candidates are listed, ordered by the smaller gain. "counts" has the totals.
+   In "known", a bound's "relation" reads from the subject to the bound: "≥" allows
+   equality, ">" is strict. Open its "page" for the proof path or look up its
+   "theorems" in graph.json. The strict name lists "biggerThan" and "smallerThan"
+   omit bounds where the proof permits equality.
    For the Lean source of a definition, read the file under Googology/Catalog, or
    "heads" in site/graph.json ("code"). graph.json holds the definitions and the
    theorems; it does not list what follows from them, and open.json does.
@@ -42,6 +49,12 @@ Repository: https://github.com/yhay81/googology
    - "wanted" are numbers that the literature names and the library does not define.
      Take one only if you were asked to define a number, or if nothing above suits you.
      Start with one whose "needs" is "library". See DEFINING A NUMBER below.
+   - "research" lists projects with a source and stages, including projects whose
+     definition is already present. Select a stage with complete=false and no
+     waitingFor dependencies. Read its contribution and primary source. Send the
+     model, definition or proof as its own PR; link the stage in the description.
+   - "finiteness" lists certificates for registered definitions. "unregistered"
+     means no dedicated certificate is registered for that definition.
    Say which task you took.
 
 3. PROVE IT
@@ -56,6 +69,7 @@ Repository: https://github.com/yhay81/googology
      Fn.LeFrom N f g        f n ≤ g n for every n ≥ N
      Fn.LeAffine N a b f g  f n ≤ g (a * n + b) for every n ≥ N
      Monotone f             StrictMono f
+     a ≠ ⊤                  Fn.AllFinite f (∀ n, f n ≠ ⊤)
    An endpoint is a registered node (googol), a registered function applied to a
    numeral (tetr3 5), or a numeral ((7625597484987 : ℕ∞)).
    Use the numbers that are in the register: "nodes" in site/graph.json lists them. A

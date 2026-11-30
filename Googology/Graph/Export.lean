@@ -143,9 +143,9 @@ def standardAxioms : Array Name := #[``propext, ``Classical.choice, ``Quot.sound
 
 /-- The state of an edge, from the axioms its proof uses. -/
 def edgeStatus (axioms : Array Name) : String :=
-  if axioms.contains ``sorryAx then "claimed"
-  else if axioms.all standardAxioms.contains then "proved"
-  else "nonstandard"
+  if axioms.any (fun a => a != ``sorryAx && !standardAxioms.contains a) then "nonstandard"
+  else if axioms.contains ``sorryAx then "claimed"
+  else "proved"
 
 /-- The lines of the source files read so far. -/
 abbrev Sources := Std.HashMap String (Array String)
@@ -280,7 +280,7 @@ def build : CoreM Built := do
     else if e.rel == "eq" then
       numEdges := numEdges.push { lhs := i, rhs := j, strict := false, proved }
       numEdges := numEdges.push { lhs := j, rhs := i, strict := false, proved }
-    else
+    else if e.rel != "finite" then
       fnEdges := fnEdges.push (e, proved)
   -- Number edges from function edges, applied only at declared endpoints and not chained.
   let declaredValues := table

@@ -74,7 +74,7 @@ for (const h of base.heads) {
 // The numbers in the register. A theorem that mentions a value of a function, or a numeral, that
 // was not there puts a new number in.
 const newHeadSet = new Set(newHeads.map((h) => h.decl));
-const nodesB = new Set(base.nodes.map((n) => n.id));
+const nodesB = new Set([...base.nodes.map((n) => n.id), ...headsB.keys()]);
 const newNodes = head.nodes.filter((n) => n.kind === "num" && !nodesB.has(n.id) && !newHeadSet.has(n.head));
 if (newNodes.length) person.push(`It puts ${plural(newNodes.length, "number", "numbers")} into the register that ${newNodes.length === 1 ? "was" : "were"} not there: ${some(newNodes.map((n) => n.title))}. A person decides whether ${newNodes.length === 1 ? "it belongs" : "they belong"}.`);
 
@@ -132,6 +132,16 @@ for (const e of [...newProved, ...provedClaims]) {
   if (was.state === "proved" && (was.sym === "≤" || was.sym === "≥")) sharper.push(`${Mb.name(a)} ${e.rel === "lt" ? "<" : "="} ${Mb.name(b)} (was ≤)`);
 }
 if (sharper.length) gains.push({ text: `It sharpens ${plural(sharper.length, "comparison", "comparisons")}`, list: sharper.slice(0, 12), more: Math.max(0, sharper.length - 12) });
+
+// A new certificate can cover one number or every value of a registered function.
+const finite = new Set();
+for (const e of [...newProved, ...provedClaims]) {
+  if (e.rel === "finite" && Mb.finiteOf(e.lhs)?.status !== "proved") finite.add(e.lhs);
+}
+if (finite.size) gains.push({ text: "It proves finiteness", list: [...finite].map((id) => {
+  const n = Mh.byId.get(id);
+  return n.kind === "fn" ? `Every value of ${n.title} is finite` : `${n.title} is finite`;
+}), more: 0 });
 
 // The comparisons of functions, and what is known about their growth.
 const fnTitle = (h) => h.title;

@@ -19,7 +19,8 @@ const out = join(site, "credits.json");
 const run = (cmd, args) => execFileSync(cmd, args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "ignore"] });
 const quiet = (cmd, args) => { try { return run(cmd, args); } catch { return null; } };
 
-const write = (data) => writeFileSync(out, JSON.stringify(data));
+const g = JSON.parse(readFileSync(join(site, "graph.json"), "utf8"));
+const write = (data) => writeFileSync(out, JSON.stringify({ revision: g.revision || null, ...data }));
 const none = (why) => { write({ about: why, people: [], decls: {} }); console.log(`Wrote site/credits.json with no credits: ${why}`); };
 
 if (quiet("git", ["rev-parse", "--is-inside-work-tree"]) == null) { none("Not a git checkout."); process.exit(0); }
@@ -72,7 +73,6 @@ const credit = (sha) => {
   return { by, date: c.date, commit: c.sha.slice(0, 10), ...toolsOf(c), ...(pr ? { pr: Number(pr[1]) } : {}) };
 };
 
-const g = JSON.parse(readFileSync(join(site, "graph.json"), "utf8"));
 const last = (decl) => decl.split(".").pop();
 const decls = {}, people = new Map();
 const person = (login) => { if (!people.has(login)) people.set(login, { login, theorems: 0, numbers: 0, claims: 0, first: null, last: null }); return people.get(login); };

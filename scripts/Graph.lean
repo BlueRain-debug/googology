@@ -1,10 +1,14 @@
 import Googology
 
 /-!
-Writes the comparison graph to standard output as JSON.
-
-    lake build
-    lake env lean scripts/Graph.lean > graph.json
+Writes the comparison graph to standard output as JSON. The site build supplies the checked
+commit; an export from an uncommitted checkout has no revision to cite.
 -/
 
-#eval Googology.Graph.printGraph
+private def printGraphWithRevision : Lean.CoreM Unit := do
+  let revision ← IO.getEnv "GOOGOLOGY_REVISION"
+  let revision := revision.filter (· != "")
+  let graph ← Googology.Graph.buildGraph
+  IO.println (graph.setObjVal! "revision" (Lean.toJson revision)).compress
+
+#eval printGraphWithRevision

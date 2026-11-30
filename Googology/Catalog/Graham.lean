@@ -17,6 +17,14 @@ number ever used in a mathematical proof. -/
 @[googol_node "Graham's number"]
 noncomputable def graham : Num := ((grahamSeq 64 : ℕ) : ℕ∞)
 
+/-- Every term of Graham's sequence is a finite natural number. -/
+@[googol_edge]
+theorem grahamG_allFinite : Fn.AllFinite grahamG := fun n => ENat.natCast_ne_top (grahamSeq n)
+
+/-- Graham's number is finite since it is the 64th term of Graham's sequence. -/
+@[googol_edge]
+theorem graham_ne_top : graham ≠ ⊤ := grahamG_allFinite 64
+
 @[googol_edge]
 theorem graham_eq_grahamG : graham = grahamG 64 := rfl
 

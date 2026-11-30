@@ -18,7 +18,8 @@ To contribute, read [CONTRIBUTING.md](CONTRIBUTING.md). An AI agent can be point
 - An **edge** is a theorem whose statement has one of a few fixed shapes. Between numbers: `≤`,
   `<`, `=`. Between functions: `Fn.LeFrom N f g` (`f n ≤ g n` for every `n ≥ N`) and
   `Fn.LeAffine N a b f g` (`f n ≤ g (a * n + b)` for every `n ≥ N`). About one function:
-  `Monotone f` and `StrictMono f`.
+  `Monotone f` and `StrictMono f`. Register `x ≠ ⊤` to certify one finite number or
+  `Fn.AllFinite f` to certify every value of a function.
 - An edge has a **status**. It is *proved* if its proof uses only the standard axioms (`propext`,
   `Classical.choice`, `Quot.sound`). It is *claimed* if the proof is `sorry`; a claim must name
   the source that states it. Anything else is rejected.
@@ -139,8 +140,10 @@ The site is laid out so that every page stays the same size however many numbers
   family. A family is one Lean file; its module docstring is the head of the family's page.
 - **Open work is counted in numbers, not pairs.** The pairs nobody has compared grow with the
   square of the numbers; the numbers with no fixed place on the scale grow in step with them. The
-  open page lists the claims first, then those numbers, each with the one comparison that would
-  place it best, and last the open pairs ranked by how many other pairs a proof would settle.
+  open page lists the claims, the numbers with no fixed place, and candidate bounds. Each bound
+  groups the currently open comparisons that would follow in each direction, including the pair
+  itself, with up to six further examples. Candidates are ranked by the smaller of the two exact
+  counts. Above 128 classes the site shortlists candidates before calculating their impacts.
 
 Numbers are chosen by typing part of a name, and long lists are shown a part at a time.
 
@@ -175,12 +178,16 @@ Line style carries the status everywhere: solid for proved, dashed for claimed, 
 The site is at <https://googology.org>. `site/` is served as the static assets of a Cloudflare
 Worker; the configuration, with the domain, is in `wrangler.jsonc`.
 
-Every push to `main` publishes it: `.github/workflows/deploy.yml` runs the checker, builds the site
-and runs `wrangler deploy`. A merged theorem is on the site, under its author's name, a few minutes
-after the merge. The workflow needs two secrets of the repository: `CLOUDFLARE_API_TOKEN` (a token
+A push to `main` checks the Lean library, builds the site's indexes and tests them. With the
+Cloudflare secrets configured, a separate job publishes the checked files, then reads
+`graph.json`, `open.json` and `credits.json` back from the public domain. Publication is
+confirmed when all three contain the expected Git commit in `revision`. The site's source
+links use that exact commit, so a theorem can be cited even after its file changes.
+
+The workflow needs two repository secrets: `CLOUDFLARE_API_TOKEN` (a token
 made from Cloudflare's "Edit Cloudflare Workers" template, limited to the account and to the zone
-`googology.org`) and `CLOUDFLARE_ACCOUNT_ID`. Without the token it builds the site and publishes
-nothing. The token is given to the publishing step only, never to a step that compiles Lean.
+`googology.org`) and `CLOUDFLARE_ACCOUNT_ID`. If either is missing, the build reports that
+automatic publication is disabled. Only the publishing step receives the token.
 
 By hand, from your own machine:
 
@@ -189,8 +196,9 @@ npx wrangler login
 ./scripts/deploy-site.sh
 ```
 
-`deploy-site.sh` runs `build-site.sh` and then `npx wrangler deploy`. Cloudflare receives only the
-finished files.
+The manual command checks the committed checkout and verifies the public revision after
+uploading. For a preview of local edits use `./scripts/build-site.sh`; its indexes have
+`revision: null` while the checkout has uncommitted changes.
 
 ## License
 

@@ -1,5 +1,5 @@
 {
-  "about": "Numbers and functions that the literature names and that have no definition in the Lean library yet. Each one is a task: define it under Googology/Catalog with @[googol_node], with its source in the docstring. \"name\" is the suggested Lean name; an entry whose name is defined is no longer shown. \"needs\" says what the definition takes: \"library\" (what Googology/Notation already has), \"notation\" (a new notation, a recursive definition), \"theory\" (a theorem is needed before the number is well defined) or \"semantics\" (a formal model of a language or of machines). A person decides which numbers get on this list: propose one in an issue (https://github.com/yhay81/googology/issues/new?template=number.yml). A pull request that defines a number leaves this file as it is.",
+  "about": "Numbers and functions that the literature names and that have no definition in the Lean library yet. Each one is a task: define it under Googology/Catalog with @[googol_node], with its source in the docstring. \"name\" is the suggested Lean name; defined entries leave the wanted list. Research plans stay visible after definition. \"needs\" says what the definition takes: \"library\" (what Googology/Notation already has), \"notation\" (a new notation, a recursive definition), \"theory\" (proving finiteness needs a theorem) or \"semantics\" (a formal model of a language or of machines). A person decides which numbers get on this list: propose one in an issue (https://github.com/yhay81/googology/issues/new?template=number.yml). A pull request that defines a number leaves this file as it is.",
   "wanted": [
     { "name": "googolduplex", "title": "Googolduplex", "kind": "num", "needs": "library",
       "about": "10 ^ googolplex, that is 10 ^ 10 ^ 10 ^ 100: a one followed by a googolplex zeros. Also called googolplexplex and googolplexian.",
@@ -39,21 +39,57 @@
       "source": "Wikipedia, “Fast-growing hierarchy”", "url": "https://en.wikipedia.org/wiki/Fast-growing_hierarchy" },
     { "name": "goodstein", "title": "Goodstein function, G(n)", "kind": "fn", "needs": "theory",
       "about": "The number of steps the Goodstein sequence that starts at n takes to reach 0. That it always does is Goodstein's theorem, which Peano arithmetic cannot prove.",
-      "source": "Wikipedia, “Goodstein's theorem”", "url": "https://en.wikipedia.org/wiki/Goodstein%27s_theorem" },
+      "source": "R. L. Goodstein, On the restricted ordinal theorem (1944)", "url": "https://doi.org/10.2307/2268019",
+      "research": {
+        "model": { "work": "Formalize hereditary base representations, the base change from b to b + 1, and subtraction of one. Specify that the first base is two." },
+        "definition": "Register the first step at which zero is reached, counting steps from zero. Use ⊤ if no such step exists.",
+        "finite": "Assign ordinals below ε₀ to nonzero terms and prove that each step decreases the assigned ordinal. Deduce termination for every starting value.",
+        "comparison": { "work": "Use the first base-change step to prove G(1) = 1.", "lhs": "Googology.goodstein 1", "rel": "=", "rhs": "1" }
+      } },
     { "name": "tree", "title": "TREE(n)", "kind": "fn", "needs": "theory",
       "about": "Harvey Friedman's function: the length of the longest sequence of trees labelled with n colours in which the i-th tree has at most i vertices and no tree embeds into a later one. It is finite by Kruskal's tree theorem. TREE(3) is the famous value.",
-      "source": "Wikipedia, “Kruskal's tree theorem”", "url": "https://en.wikipedia.org/wiki/Kruskal%27s_tree_theorem" },
+      "source": "Harvey Friedman, FOM 272 (2006), definition of TR[k]", "url": "https://fomarchive.ugent.be/2006-March/010260.html",
+      "research": {
+        "model": { "work": "Formalize finite rooted trees with vertex labels and injective maps preserving labels and binary infima. Check the one-based size bound against Friedman’s TR[k]." },
+        "definition": "Register the supremum of admissible sequence lengths in ℕ∞. Use i vertices as the bound at position i starting at 1, and document the zero-colour case.",
+        "finite": "Use labelled Kruskal to rule out infinite bad sequences. Prove finite branching up to isomorphism and use König’s lemma to bound all finite lengths for each n.",
+        "comparison": { "work": "Prove TREE(1) = 1 with the singleton tree and a matching upper bound.", "lhs": "Googology.tree 1", "rel": "=", "rhs": "1" }
+      } },
     { "name": "sscg", "title": "SSCG(n)", "kind": "fn", "needs": "theory",
-      "about": "Friedman's function for simple subcubic graphs, finite by the Robertson–Seymour theorem. The literature places SSCG(3) far above TREE(3).",
-      "source": "Wikipedia, “Friedman's SSCG function”", "url": "https://en.wikipedia.org/wiki/Friedman%27s_SSCG_function" },
+      "about": "Friedman's function for simple subcubic graphs, finite by the Robertson–Seymour theorem. The i-th graph has at most i + n vertices, and no earlier graph embeds homeomorphically in a later one.",
+      "source": "Harvey Friedman, FOM 274 (2006), definition of SSCG(k)", "url": "https://www.fomarchive.ugent.be/2006-April/010305.html",
+      "research": {
+        "model": { "work": "Formalize finite simple graphs of degree at most three and homeomorphic embedding. Check the vertex bound and embedding convention against Friedman." },
+        "definition": "Register the supremum of lengths of bad sequences of subcubic graphs. Bound graph i by i + k vertices, starting at i = 1.",
+        "finite": "Bound finite bad-sequence lengths using well-quasi-ordering for the chosen embedding and finite branching up to isomorphism.",
+        "comparison": { "work": "Give a one-graph witness for 1 ≤ SSCG(1).", "lhs": "1", "rel": "≤", "rhs": "Googology.sscg 1" }
+      } },
     { "name": "busyBeaver", "title": "Busy beaver function, Σ(n)", "kind": "fn", "needs": "semantics",
       "about": "The most ones that a halting Turing machine with n states and two symbols leaves on a blank tape. Tibor Radó, 1962. It grows faster than every computable function.",
-      "source": "Wikipedia, “Busy beaver”", "url": "https://en.wikipedia.org/wiki/Busy_beaver" },
+      "source": "Tibor Radó, On Non-Computable Functions (1962)", "url": "https://doi.org/10.1002/j.1538-7305.1962.tb00480.x",
+      "research": {
+        "model": { "work": "Define Radó’s two-symbol machines, including the blank tape, halt convention and count of printed ones. Identify machines up to a fixed numbering of their states." },
+        "definition": "Register the supremum of final counts of ones among halting n-state machines and specify the value when there are no contestants.",
+        "finite": "Bound the outcomes for each n by finiteness of the set of machines and uniqueness of a halting run. A numerical time bound is unnecessary.",
+        "comparison": { "work": "Prove Σ(1) = 1 by checking the one-state machines under the chosen convention.", "lhs": "Googology.busyBeaver 1", "rel": "=", "rhs": "1" }
+      } },
     { "name": "loader", "title": "Loader's number", "kind": "num", "needs": "semantics",
       "about": "The output of Ralph Loader's program loader.c, which won the Bignum Bakeoff of 2001. It diagonalises over the calculus of constructions.",
-      "source": "Googology Wiki, “Loader's number”" },
+      "source": "David Moews, BIGNUM BAKEOFF contest recap, entry loader.c", "url": "https://djm.cc/bignum-results.txt",
+      "research": {
+        "model": { "work": "Transcribe the winning program under the contest’s unbounded-integer semantics. Relate its operations to the calculus-of-constructions encoding in the contest recap." },
+        "definition": "Register the return value of main() with an explicit account of program evaluation and nontermination.",
+        "finite": "Prove the evaluation terminates with a natural-number result, using normalization for the encoded calculus where needed.",
+        "comparison": { "work": "Prove a lower bound above a googol for the registered outcome.", "lhs": "Googology.googol", "rel": "<", "rhs": "Googology.loader" }
+      } },
     { "name": "rayo", "title": "Rayo's number", "kind": "num", "needs": "semantics",
-      "about": "The smallest number bigger than every number that an expression of first-order set theory with at most a googol symbols can name. Agustín Rayo, at the big number duel at MIT in 2007.",
-      "source": "Wikipedia, “Rayo's number”", "url": "https://en.wikipedia.org/wiki/Rayo%27s_number" }
+      "about": "The smallest number bigger than every number that an expression of first-order set theory with fewer than a googol symbols can uniquely name. Agustín Rayo, at the big number duel at MIT in 2007.",
+      "source": "Agustín Rayo, Big Number Duel, formal winning entry", "url": "https://web.mit.edu/arayo/www/bignums.html",
+      "research": {
+        "model": { "work": "Document the alphabet, symbol count, coding and the set-theoretic interpretation of Sat. Have the intended semantics reviewed before registering an encoding." },
+        "definition": "Use Rayo’s formal entry: fewer than a googol symbols and one free variable uniquely naming a finite number. Document the interpretation and the treatment of variable names.",
+        "finite": "Show there are finitely many eligible formulas up to the chosen coding or renaming. Bound their uniquely denoted natural numbers.",
+        "comparison": { "work": "Construct a formula naming a googol within the symbol budget, then prove that the resulting Rayo number exceeds it.", "lhs": "Googology.googol", "rel": "<", "rhs": "Googology.rayo" }
+      } }
   ]
 }

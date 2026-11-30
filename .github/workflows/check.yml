@@ -44,8 +44,8 @@ jobs:
       - name: Get the Mathlib build cache
         run: lake exe cache get
 
-      - name: Check
-        run: ./scripts/check.sh
+      - name: Check the library and the generated site
+        run: ./scripts/build-site.sh
 
       # What kind of pull request this is. Adding a proof about numbers that are already in the
       # register is judged by the machine: the proof is correct or it is not. Adding a number,
@@ -57,7 +57,7 @@ jobs:
       # the Lean of the pull request, so it is no proof of anything by itself: merging without a
       # person would need a second stage that this job cannot reach.
       - name: Write the graph after the pull request
-        run: lake env lean scripts/Graph.lean > "$RUNNER_TEMP/head.json"
+        run: cp site/graph.json "$RUNNER_TEMP/head.json"
 
       # HEAD is the merge of the pull request into its base, so its first parent is the base. The
       # verdict script, the model and the list of wanted numbers are then the ones of the base.

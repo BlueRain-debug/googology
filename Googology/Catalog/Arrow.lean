@@ -119,10 +119,9 @@ theorem tetr3_five_lt_googolduplex : tetr3 5 < googolduplex := by
     exact three_pow_lt_ten_pow hpos.ne' h4.le
   exact Nat.cast_lt.mpr h5
 
-/-- The googolduplex is smaller than tritri: it lies below `3↑↑6`, and tritri is a power tower of
-7,625,597,484,987 threes. -/
+/-- The googolduplex is smaller than a power tower of six threes. -/
 @[googol_edge]
-theorem googolduplex_lt_tritri : googolduplex < tritri := by
+theorem googolduplex_lt_tetr3_six : googolduplex < tetr3 6 := by
   -- `3 * 10 ^ 100 < 3↑↑4`, then `3 * 10 ^ 10 ^ 100 ≤ 3↑↑5`, then `10 ^ 10 ^ 10 ^ 100 < 3↑↑6`.
   have aux : ∀ e, 3 * 100 + 1 < e → 3 * 10 ^ 100 + 1 ≤ 3 ^ e := fun e he =>
     Nat.succ_le_of_lt (lt_of_le_of_lt (three_mul_googol_le_pow le_rfl)
@@ -138,10 +137,15 @@ theorem googolduplex_lt_tritri : googolduplex < tritri := by
   have h6 : 10 ^ 10 ^ 10 ^ 100 < arrow3 2 6 := by
     rw [show (6 : ℕ) = 5 + 1 from rfl, arrow3_two_succ]
     exact ten_pow_lt_three_pow (ten_pow_ne_zero _) h5
-  have h : 10 ^ 10 ^ 10 ^ 100 < arrow3 3 3 := by
-    rw [show arrow3 3 3 = arrow3 2 (arrow3 2 3) from arrow3_succ_three 2, arrow3_two_three]
-    exact h6.trans_le (arrow3_mono 2 (by norm_num))
-  exact Nat.cast_lt.mpr h
+  exact Nat.cast_lt.mpr h6
+
+/-- The googolduplex lies below `3↑↑6`, and tritri is a power tower of 7,625,597,484,987 threes. -/
+@[googol_edge]
+theorem googolduplex_lt_tritri : googolduplex < tritri := by
+  apply googolduplex_lt_tetr3_six.trans_le
+  apply Nat.cast_le.mpr
+  rw [show arrow3 3 3 = arrow3 2 (arrow3 2 3) from arrow3_succ_three 2, arrow3_two_three]
+  exact arrow3_mono 2 (by norm_num)
 
 @[googol_edge]
 theorem tritri_eq_pent3_three : tritri = pent3 3 := rfl

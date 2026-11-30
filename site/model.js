@@ -308,6 +308,27 @@
       return c.filter((d) => !c.some((e) => e !== d && leqIx(e, d, false))).sort((x, y) => x - y).map((i) => classes[i]);
     };
 
+    // Read the relation from the subject C to its bound D. The proof page and the declarations
+    // refer to the same path, including instances of monotonicity or a comparison of functions.
+    const bound = (C, D, siteBase = "") => {
+      const info = pairInfo(C, D);
+      return {
+        id: D[0].id, title: name(D), relation: info.sym,
+        page: siteBase + pairHref(C, D),
+        theorems: [...new Set(stepsOf(info).map((s) => s.decl).filter(Boolean))],
+      };
+    };
+    const knownBounds = (C, limit, siteBase = "") => {
+      const describe = (neighbours) => neighbours.slice(0, limit).map((D) => bound(C, D, siteBase));
+      const lowerBounds = describe(nearestBelow(C)), upperBounds = describe(nearestAbove(C));
+      // Older readers use these name lists. Only strict proofs belong in them.
+      return {
+        lowerBounds, upperBounds,
+        biggerThan: lowerBounds.filter((b) => b.relation === ">").map((b) => b.title),
+        smallerThan: upperBounds.filter((b) => b.relation === "<").map((b) => b.title),
+      };
+    };
+
     // How many pairs there are, by what is known. Two numerals are not a pair worth counting.
     const onlyLits = (C) => C.every(isLit);
     const litOnly = new Uint8Array(K);
@@ -333,15 +354,64 @@
       if (!claimsOf.has(k)) claimsOf.set(k, []);
       claimsOf.get(k).push(e);
     }
-    // What a proof of the pair would settle at least, whichever way it turns out.
-    const score = (i, j) => Math.min((dn[i] + 1) * (up[j] + 1), (dn[j] + 1) * (up[i] + 1));
+    // If A ≤ B, every X ≤ A is at most every Y ≥ B. Count the pairs that are currently
+    // open, using only proved steps on either side of the proposed comparison.
+    const visitDifference = (rows, i, j, visit) => {
+      for (let w = 0; w < W; w++) {
+        let bits = rows[i * W + w] & ~rows[j * W + w];
+        while (bits) {
+          const bit = bits & -bits;
+          visit(32 * w + 31 - Math.clz32(bit));
+          bits ^= bit;
+        }
+      }
+    };
+    const impactOfBound = (i, j) => {
+      // Common successors were already above A. Use the existing claim-inclusive
+      // closure's numbering so a word intersection also excludes claimed comparisons.
+      const targets = new Uint32Array(SW), words = [], successors = [], duplicates = new Map();
+      visitDifference(reach, j, i, (y) => {
+        const s = supOf[y], w = s >>> 5, bit = 1 << (s & 31);
+        if (!targets[w]) words.push(w);
+        if (targets[w] & bit) duplicates.set(s, (duplicates.get(s) || 0) + 1);
+        targets[w] |= bit;
+        successors.push(y);
+      });
+      let count = 0;
+      const examples = [];
+      visitDifference(reachT, i, j, (x) => {
+        const row = supOf[x] * SW;
+        let newlySettled = 0;
+        for (const w of words) newlySettled += popcount(targets[w] & ~reachC[row + w]);
+        if (!newlySettled) return;
+        for (const [s, extra] of duplicates) if (!has(reachC, SW, supOf[x], s)) newlySettled += extra;
+        count += newlySettled;
+        if (examples.length >= 6) return;
+        for (const y of successors) {
+          // B ≤ Y ≤ X ≤ A is impossible because A and B are open in both directions.
+          if ((x === i && y === j) || leqIx(x, y, true)) continue;
+          examples.push({ lo: classes[x], hi: classes[y] });
+          if (examples.length === 6) break;
+        }
+      });
+      return { count, examples };
+    };
+    // The rectangle sizes are upper bounds. For large graphs they cheaply shortlist
+    // candidates. Only the closure calculation above is reported as a number of pairs.
+    const upperBound = (i, j) => Math.min((dn[i] + 1) * (up[j] + 1), (dn[j] + 1) * (up[i] + 1));
+    const exhaustive = K <= 128;
     const task = (A, B) => {
       const state = pairState(A, B);
       if (state === "same" || state === "proved") return null;
-      if (state === "open") return { A, B, kind: "open", rel: null, claims: [], href: pairHref(A, B), score: score(A.ix, B.ix) };
+      if (state === "open") {
+        const forward = impactOfBound(A.ix, B.ix), reverse = impactOfBound(B.ix, A.ix);
+        return { A, B, kind: "open", rel: null, claims: [], href: pairHref(A, B),
+          forward, reverse, score: Math.min(forward.count, reverse.count) };
+      }
       const info = pairInfo(A, B);
-      return { A: info.lo, B: info.hi, kind: "claimed", rel: info.sym === "=" ? "eq" : info.strict ? "lt" : "le", claims: claimsOf.get(pairKey(A.ix, B.ix)) || [], href: pairHref(info.lo, info.hi), score: score(A.ix, B.ix) };
+      return { A: info.lo, B: info.hi, kind: "claimed", rel: info.sym === "=" ? "eq" : info.strict ? "lt" : "le", claims: claimsOf.get(pairKey(A.ix, B.ix)) || [], href: pairHref(info.lo, info.hi), score: upperBound(A.ix, B.ix) };
     };
+    const orderTasks = (x, y) => y.score - x.score || Math.max(y.forward.count, y.reverse.count) - Math.max(x.forward.count, x.reverse.count);
     const claimedTasks = [];
     {
       const seen = new Set();
@@ -387,10 +457,11 @@
     const topOpen = (k) => {
       if (ranked && ranked.k >= k) return ranked.list.slice(0, k);
       const { list, pos } = byWeight();
+      const shortlist = exhaustive ? counts.open : Math.max(24, k);
       let found = [], full = false, kth = 0, work = 0;
       const trim = () => {
         found.sort((x, y) => y[2] - x[2] || rank(classes[x[0]][0]) + rank(classes[x[1]][0]) - rank(classes[y[0]][0]) - rank(classes[y[1]][0]) || pos[x[0]] - pos[y[0]] || pos[x[1]] - pos[y[1]]);
-        if (found.length > k) { found.length = k; full = true; kth = found[k - 1][2]; }
+        if (found.length > shortlist) { found.length = shortlist; full = true; kth = found[shortlist - 1][2]; }
       };
       const top = K ? weight(list[0]) : 0;
       if (counts.open > 0) for (const i of list) {
@@ -400,22 +471,23 @@
         eachOpen(i, (j) => {
           if (pos[j] < pos[i]) return;
           work++;
-          const s = score(i, j);
+          const s = upperBound(i, j);
           if (full && s <= kth) return;
           found.push([i, j, s]);
         });
-        if (found.length >= 4 * k) trim();
+        if (found.length >= 4 * shortlist) trim();
       }
       trim();
-      ranked = { k, list: found.map(([i, j]) => task(classes[i], classes[j])) };
+      ranked = { k, list: found.map(([i, j]) => task(classes[i], classes[j])).sort(orderTasks).slice(0, k) };
       return ranked.list;
     };
     // The open pairs of one class, best first.
     const openWith = (C, limit) => {
       const got = [];
       eachOpen(C.ix, (j) => got.push(j));
-      got.sort((x, y) => score(C.ix, y) - score(C.ix, x) || rank(classes[x][0]) - rank(classes[y][0]) || y - x);
-      return { total: got.length, tasks: got.slice(0, limit).map((j) => task(C, classes[j])) };
+      got.sort((x, y) => upperBound(C.ix, y) - upperBound(C.ix, x) || rank(classes[x][0]) - rank(classes[y][0]) || y - x);
+      const shortlist = exhaustive ? got : got.slice(0, Math.max(12, limit));
+      return { total: got.length, tasks: shortlist.map((j) => task(C, classes[j])).sort(orderTasks).slice(0, limit) };
     };
     const claimedOfClass = new Map();
     for (const t of claimedTasks) for (const C of [t.A, t.B]) {
@@ -444,6 +516,18 @@
       if (!derivedByDecl.has(d.from)) derivedByDecl.set(d.from, []);
       derivedByDecl.get(d.from).push(d);
     }
+    // A finiteness claim never overrides a checked theorem. A proof for every
+    // argument of a function also covers its individual registered values.
+    const finiteEdges = new Map();
+    for (const e of g.edges) {
+      if (e.rel === "finite" && (!finiteEdges.has(e.lhs) || e.status === "proved")) finiteEdges.set(e.lhs, e);
+    }
+    const finiteOf = (id) => {
+      const direct = finiteEdges.get(id);
+      const node = byId.get(id);
+      const general = node && node.natArg != null ? finiteEdges.get(node.head) : null;
+      return direct?.status === "proved" ? direct : general?.status === "proved" ? general : direct || general || null;
+    };
     const edgesOfHead = (decl) => edgesByHead.get(decl) || [];
     const derivedOf = (decl) => derivedByDecl.get(decl) || [];
     const valuesOfHead = (decl) => (nodesByHead.get(decl) || []).filter((n) => n.kind === "num" && n.natArg != null).sort((x, y) => x.natArg - y.natArg);
@@ -558,8 +642,8 @@
     };
 
     return {
-      g, byId, nums, isLit, classes, sorted: classes, classOf, name, leq, below, chain, floating, span,
-      nearestBelow, nearestAbove, pairState, pairInfo, pairHref, stepsOf, counts, pairCount: counts.pairs, known,
+      finiteOf, g, byId, nums, isLit, classes, sorted: classes, classOf, name, leq, below, chain, floating, span,
+      nearestBelow, nearestAbove, bound, knownBounds, pairState, pairInfo, pairHref, stepsOf, counts, pairCount: counts.pairs, known,
       task, claimedTasks, topOpen, openWith, headOf, edgeOf, edgesOfHead, derivedOf, valuesOfHead, headInfo,
       tasksOfHead, findClasses, fold, fns, fnPair, fnTasks, monoOf,
     };

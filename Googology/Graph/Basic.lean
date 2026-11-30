@@ -23,6 +23,9 @@ abbrev Num := ℕ∞
 /-- A function. -/
 abbrev Fn := ℕ → ℕ∞
 
+/-- Every value of the function is finite. -/
+def Fn.AllFinite (f : Fn) : Prop := ∀ n, f n ≠ ⊤
+
 /-- The supremum of the natural numbers satisfying a predicate; `⊤` if they are unbounded. -/
 noncomputable def supOf (P : ℕ → Prop) : Num := ⨆ m, ⨆ (_ : P m), (m : ℕ∞)
 
