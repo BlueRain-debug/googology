@@ -3,13 +3,14 @@ import { REPO, short } from "./register.js";
 // Only linear-sized collections receive HTML files. Arbitrary pairs and scale
 // intervals stay in the interactive explorer, including their old share links.
 export function documentPaths(model) {
-  const paths = new Set(["/", "/numbers/", "/theorems/", "/scale/", "/open/", "/people/", "/contribute/"]);
+  const paths = new Set(["/", "/numbers/", "/theorems/", "/papers/", "/scale/", "/open/", "/people/", "/contribute/"]);
   const encoder = new TextEncoder();
   const add = (section, ...parts) => {
     // Large decimal arguments can outgrow a filename. Their hash URLs still work.
     if (parts.some(p => !p || p === "." || p === ".." || /[/\\\0]/.test(p) || encoder.encode(p).length > 255)) return;
     paths.add(`/${section}/${parts.map(encodeURIComponent).join("/")}/`);
   };
+  for (const paper of model.papers) add("papers", paper.id);
   for (const h of model.g.heads) add("n", short(h.decl));
   for (const n of model.nums) {
     if (n.head && n.natArg != null) add("n", short(n.head), n.id.slice(n.head.length + 1));

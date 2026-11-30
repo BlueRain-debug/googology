@@ -631,3 +631,11 @@ table.list td .blurb.full { display: block; -webkit-line-clamp: unset; max-width
   .rows.by a { grid-template-columns: minmax(0, 1fr) auto; }
   .rows.by .when { display: none; }
 }
+
+.paper-index { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.paper-index h2 { font-size: 23px; line-height: 1.2; margin: 0 0 8px; }
+.paper-citation + .paper-citation { border-top: 1px solid var(--line-2); margin-top: 18px; padding-top: 18px; }
+.paper-links { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; }
+.passages { list-style: none; padding: 0; margin: 0; }
+.passages li + li { margin-top: 14px; }
+.passages li p { margin: 4px 0; }

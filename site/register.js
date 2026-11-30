@@ -9,9 +9,10 @@ import { authorsOf } from "./standings.js";
 export const REPO = "https://github.com/yhay81/googology";
 export const short = (decl) => String(decl).replace(/^Googology\./, "");
 
-export function buildRegister(g, credits, wanted, sourceReviews, handoffs) {
+export function buildRegister(g, credits, wanted, sourceReviews, handoffs, papers) {
   const M = buildModel(g);
   M.briefs = proofBriefs(M);
+  M.papers = [...(papers || [])].sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
   if (credits && credits.revision !== g.revision) credits = null;
   M.credits = { people: credits?.people || [], decls: credits?.decls || {}, proofs: credits?.proofs || {}, editions: credits?.editions || {}, firsts: credits?.firsts, priority: credits?.priority || [], submissions: credits?.submissions || [] };
   M.researchCredits = new Map((credits?.records || []).map((r) => [r.id, r]));

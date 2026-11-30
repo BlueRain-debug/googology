@@ -5,7 +5,7 @@ import { voidPlugin } from "void";
 
 const publicFiles = [
   "graph.json", "open.json", "credits.json", "wanted.json",
-  "source-reviews.json", "handoffs.json", "join.txt",
+  "source-reviews.json", "handoffs.json", "papers.json", "join.txt",
 ];
 const root = import.meta.dirname;
 

@@ -9,7 +9,7 @@ const output = new URL("./dist/client/", import.meta.url);
 const input = (name) => readFileSync(new URL(name, import.meta.url));
 const json = (name) => JSON.parse(input(name));
 const model = buildRegister(json("graph.json"), json("credits.json"), json("wanted.json"),
-  json("source-reviews.json"), json("handoffs.json"));
+  json("source-reviews.json"), json("handoffs.json"), json("papers.json"));
 const paths = documentPaths(model);
 const file = (path) => new URL("." + path, output);
 const readPage = (path) => parseHTML(readFileSync(file(path + "index.html"), "utf8")).document;
@@ -42,7 +42,36 @@ test("generated pages and the explorer share stable links to their data and proo
   const big = { head: "Googology.tree", id: "Googology.tree " + digits, natArg: digits };
   const extended = documentPaths({ ...model, nums: [...model.nums, big] });
   assert.equal(publicHref("#/n/tree/" + digits, extended), "/#/n/tree/" + digits);
-  for (const name of ["graph.json", "open.json", "credits.json", "join.txt", "wanted.json", "source-reviews.json", "handoffs.json"]) {
+  for (const name of ["graph.json", "open.json", "credits.json", "join.txt", "wanted.json", "source-reviews.json", "handoffs.json", "papers.json"]) {
     assert.deepEqual(readFileSync(file("/" + name)), input(name), name);
   }
+});
+
+test("every cited passage is reachable from its paper and the matching register entry", () => {
+  const catalog = readPage("/papers/");
+  const ids = new Set();
+  for (const paper of model.papers) {
+    assert.match(paper.id, /^[a-z0-9-]+$/);
+    assert.ok(!ids.has(paper.id), paper.id);
+    ids.add(paper.id);
+    assert.equal(new URL(paper.url).protocol, "https:");
+    if (paper.pdf) assert.equal(new URL(paper.pdf).protocol, "https:");
+    const path = "/papers/" + paper.id + "/";
+    assert.ok(catalog.querySelector('main a[href="' + path + '"]'), path);
+    const detail = readPage(path);
+    for (const passage of paper.passages) {
+      assert.ok(passage.at && passage.note && passage.entries.length, paper.id);
+      assert.ok(detail.querySelector("main").textContent.includes(passage.at), passage.at);
+      const original = paper.pdf ? paper.pdf + (passage.page ? "#page=" + passage.page : "") : paper.url;
+      assert.ok(detail.querySelector('main a[href="' + original + '"]'), original);
+      for (const entry of passage.entries) {
+        const target = "/n/" + entry + "/";
+        assert.ok(paths.has(target), entry);
+        assert.ok(detail.querySelector('main a[href="' + target + '"]'), target);
+        assert.ok(readPage(target).querySelector('main a[href="' + path + '"]'), target);
+      }
+    }
+  }
+  assert.match(readPage("/n/goodstein/4/").querySelector("main").textContent, /402653211 − 3/);
+  assert.doesNotMatch(readPage("/n/goodstein/1/").querySelector("main").textContent, /operations\. The paper gives the one-based index/);
 });

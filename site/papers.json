@@ -1,0 +1,157 @@
+[
+  {
+    "id": "giroux-2026", "title": "A Lower Bound for Kruskal’s Weak Tree Function tree(3)",
+    "authors": "Mark Giroux", "year": 2026, "venue": "arXiv preprint",
+    "url": "https://arxiv.org/abs/2601.19658", "pdf": "https://arxiv.org/pdf/2601.19658",
+    "passages": [
+      { "at": "Definitions 3–4", "page": 2, "entries": ["weakTree"], "note": "Each unlabelled tree at position i may have up to i+n vertices. An embedding preserves lowest common ancestors." },
+      { "at": "Propositions 6–7", "page": 2, "entries": ["weakTree/1", "weakTree/2"], "note": "The first two positive arguments give lengths 2 and 5." },
+      { "at": "Theorem 8", "page": 2, "entries": ["weakTree/3"], "note": "The construction gives a sequence of length 844,424,930,131,960, establishing a lower bound." }
+    ]
+  },
+  {
+    "id": "bbchallenge", "title": "Determination of the Fifth Busy Beaver Value",
+    "authors": "The Busy Beaver Challenge (Tristan Stérin and coauthors)", "year": 2026, "venue": "STOC ’26",
+    "url": "https://doi.org/10.1145/3798129.3806376", "pdf": "https://arxiv.org/pdf/2509.12337",
+    "passages": [
+      { "at": "Theorem 1.1", "page": 2, "entries": ["busyBeaverSteps/5"], "note": "The authors’ Coq proof determines the maximum running time of a five-state binary machine as 47,176,870 transitions." },
+      { "at": "Theorem 6.1", "page": 37, "entries": ["busyBeaver/5"], "note": "The maximum number of ones left on the tape at five states is 4,098." },
+      { "at": "Table 1 and Appendix B", "page": 45, "entries": ["busyBeaverSteps/6", "binaryPentation/5"], "note": "An explicit six-state machine runs longer than 2↑↑↑5 transitions and halts. The exact maximum remains open in the paper." }
+    ]
+  },
+  {
+    "id": "lipka", "title": "Further improving of upper bound on a geometric Ramsey problem",
+    "authors": "Eryk Lipka", "year": 2020, "venue": "arXiv, revised manuscript",
+    "url": "https://arxiv.org/abs/1905.05617", "pdf": "https://arxiv.org/pdf/1905.05617",
+    "passages": [
+      { "at": "Lemma 6", "page": 3, "entries": ["lipkaBound", "ticTacToe/6"], "note": "The tower 2↑↑(2↑↑5138) exceeds TTT(4,2,6) + 1." },
+      { "at": "Theorem 1", "page": 3, "entries": ["grahamDimension/2", "binaryPentation/5"], "note": "The minimum dimension forcing a monochromatic planar clique is less than 2↑↑↑5." }
+    ]
+  },
+  {
+    "id": "lavrov-lee-mackey", "title": "Improved upper and lower bounds on a geometric Ramsey problem",
+    "authors": "Mikhail Lavrov, Mitchell Lee and John Mackey", "year": 2014, "venue": "European Journal of Combinatorics 42",
+    "url": "https://doi.org/10.1016/j.ejc.2014.06.003", "pdf": "https://arxiv.org/pdf/1304.6910",
+    "passages": [
+      { "at": "Author manuscript, abstract", "page": 1, "entries": ["grahamRothschild"], "note": "The authors transcribe the earlier upper bound as seven iterations of m ↦ 2 ↑ᵐ 3 starting from 12." },
+      { "at": "§1.1.1–1.1.3", "page": 2, "entries": ["graham", "grahamDimension", "halesJewett", "ticTacToe"], "note": "The cube-clique problem colors edges. Hales–Jewett and tic-tac-toe color words. Tic-tac-toe also allows a coordinate to reverse a variable." },
+      { "at": "Theorems 1.2–1.3 and the estimate following 1.3", "page": 3, "entries": ["grahamDimension/2", "ticTacToe/1", "ticTacToe/6", "halesJewett/6", "lavrovBound", "binaryPentation/6"], "note": "The six-dimensional tic-tac-toe problem bounds Graham(2). The resulting nested tower of twos is smaller than 2↑↑↑6." }
+    ]
+  },
+  {
+    "id": "caicedo", "title": "Goodstein’s function",
+    "authors": "Andrés Eduardo Caicedo", "year": 2007, "venue": "Revista Colombiana de Matemáticas 41, 381–391",
+    "url": "https://revistas.unal.edu.co/index.php/recolma/article/view/94926", "pdf": "https://andrescaicedo.wordpress.com/wp-content/uploads/2008/04/goodstein.pdf",
+    "passages": [
+      { "at": "Definitions 1.3–1.5", "page": 4, "entries": ["goodstein"], "note": "Caicedo numbers the initial term 1. Subtract one from his first zero index to obtain the number of operations in this register." },
+      { "at": "Values following Theorem 1.6", "page": 4, "entries": ["goodstein/4", "goodstein/5"], "note": "Starting at 4 takes exactly 3 · 2^402653211 − 3 operations. The paper gives the one-based index 3 · 2^402653211 − 2." },
+      { "at": "Definition 1.7", "page": 5, "entries": ["wainerOmega", "wainerOmegaSucc", "wainerOmegaSquared"], "note": "At a successor level, iterate n times starting at n. At a limit, use its nth fundamental-sequence term. This convention fixes the values at ω, ω+1 and ω²." },
+      { "at": "Theorem 1.11 and the worked example", "page": 6, "entries": ["goodstein/4", "wainerOmega/3"], "note": "In the paper’s indexing, G(4) = fω(3) − 2." }
+    ]
+  },
+  {
+    "id": "friedman-long-sequences", "title": "Long Finite Sequences",
+    "authors": "Harvey M. Friedman", "year": 2001, "venue": "Journal of Combinatorial Theory, Series A 95, 102–144",
+    "url": "https://doi.org/10.1006/jcta.2000.3154", "pdf": "https://bpb-us-w2.wpmucdn.com/u.osu.edu/dist/1/1952/files/2014/01/LongFinSeq98-2f0wmq3.pdf",
+    "passages": [
+      { "at": "§1, Theorems 1.2 and 1.6", "page": 5, "entries": ["friedmanN", "friedmanN/2"], "note": "The block problem on two letters has maximum length 11." },
+      { "at": "§2, Theorems 2.3 and 2.6", "page": 8, "entries": ["friedmanVector"], "note": "Coordinatewise embedding controls the lengths of sequences of natural-number tuples with a growing sum budget." },
+      { "at": "Theorem 4.7", "page": 33, "entries": ["friedmanAnalyticBound", "friedmanN/3"], "note": "The analytic construction places n(3) above A₇(184). The hierarchy starts with doubling." },
+      { "at": "§5, Lemmas 5.1 and 5.3", "page": 34, "entries": ["friedmanF", "friedmanN"], "note": "F(k) counts whole words in a bad sequence. It is bounded above by n(k+7)." },
+      { "at": "§6, Theorem 6.7 and subsequent computations", "page": 47, "entries": ["friedmanM", "friedmanM/1", "friedmanM/2", "friedmanM/3", "friedmanM/83", "friedmanBinaryBound"], "note": "The two-letter problem with delayed block comparisons has m(83) > A₅(118). Dougherty computed its early values." },
+      { "at": "§6, Theorem 6.8 and preceding witness", "page": 48, "entries": ["doughertyBound", "friedmanN/3", "friedmanM/4"], "note": "Dougherty’s binary-word construction leads to n(3) > A₇₁₉₈(158386)." }
+    ]
+  },
+  {
+    "id": "kirby-paris", "title": "Accessible Independence Results for Peano Arithmetic",
+    "authors": "Laurie Kirby and Jeff Paris", "year": 1982, "venue": "Bulletin of the London Mathematical Society 14, 285–293",
+    "url": "https://doi.org/10.1112/blms/14.4.285", "pdf": "https://www.cs.tau.ac.il/~nachumd/term/Kirbyparis.pdf",
+    "passages": [
+      { "at": "Theorem 1(i)–(ii)", "page": 1, "entries": ["goodstein"], "note": "Every standard Goodstein sequence reaches zero. The universal termination statement is independent of Peano arithmetic." }
+    ]
+  },
+  {
+    "id": "graham-rothschild", "title": "Ramsey’s Theorem for n-Parameter Sets",
+    "authors": "Ronald L. Graham and Bruce L. Rothschild", "year": 1971, "venue": "Transactions of the American Mathematical Society 159, 257–292",
+    "url": "https://doi.org/10.1090/S0002-9947-1971-0284352-8", "pdf": "https://fanchung.ucsd.edu/ron/papers/71_04_n_ramsey.pdf",
+    "passages": [
+      { "at": "§8, Corollary 12 and the following remark, p. 290", "entries": ["grahamDimension", "grahamDimension/2", "grahamRothschild"], "note": "The parameter-sets theorem gives a finite dimension for the unit-cube problem. The authors discuss the enormous bound in its first nontrivial case." }
+    ]
+  },
+  {
+    "id": "rado", "title": "On Non-Computable Functions",
+    "authors": "Tibor Radó", "year": 1962, "venue": "Bell System Technical Journal 41, 877–884",
+    "url": "https://doi.org/10.1002/j.1538-7305.1962.tb00480.x", "pdf": "https://gwern.net/doc/cs/computable/1962-rado.pdf",
+    "passages": [
+      { "at": "§§II–III, standardization and scoring", "page": 2, "entries": ["busyBeaver"], "note": "Start with a blank binary tape and count the ones left when the machine stops." },
+      { "at": "Maximum shift-number S(n), p. 883", "page": 7, "entries": ["busyBeaverSteps"], "note": "Count the shifts of a halting contestant. Each transition makes one shift, including the last." }
+    ]
+  },
+  {
+    "id": "kruskal", "title": "Well-Quasi-Ordering, the Tree Theorem, and Vazsonyi’s Conjecture",
+    "authors": "Joseph B. Kruskal", "year": 1960, "venue": "Transactions of the American Mathematical Society 95, 210–225",
+    "url": "https://doi.org/10.1090/S0002-9947-1960-0111704-1", "pdf": "https://www.cs.tau.ac.il/~nachumd/term/Kruskal.pdf",
+    "passages": [
+      { "at": "§2, statement of the tree theorem", "page": 3, "entries": ["tree", "weakTree"], "note": "The well-quasi-ordering of finite trees is the underlying infinitary theorem. The finite size budgets used by these two functions appear in the later sources." }
+    ]
+  },
+  {
+    "id": "skewes-1955", "title": "On the Difference π(x) − li x (II)",
+    "authors": "Stanley Skewes", "year": 1955, "venue": "Proceedings of the London Mathematical Society 5, 48–70",
+    "url": "https://doi.org/10.1112/plms/s3-5.1.48", "pdf": "https://mwolf.pracownicy.uksw.edu.pl/Skewes1955.pdf",
+    "passages": [
+      { "at": "Part I, hypothesis (H) and the bound X₁", "page": 2, "entries": ["skewesConditional"], "note": "Part I uses an explicit condition on zeta zeros. The register takes the ceiling of the threefold exponential of 7.703." },
+      { "at": "Part II, concluding estimate, p. 69", "page": 22, "entries": ["skewesUnconditional", "skewesDecimal"], "note": "The unconditional bound is the fourfold exponential of 7.705. Skewes also gives a larger integer tower in base ten." }
+    ]
+  },
+  {
+    "id": "goodstein-1944", "title": "On the Restricted Ordinal Theorem",
+    "authors": "R. L. Goodstein", "year": 1944, "venue": "The Journal of Symbolic Logic 9, 33–41",
+    "url": "https://doi.org/10.2307/2268019", "pdf": "https://fa.ewi.tudelft.nl/~hart/37/onderwijs/verzamelingenleer/materiaal/goodstein.pdf",
+    "passages": [
+      { "at": "Hereditary base substitution and descent, pp. 33–35", "page": 2, "entries": ["goodstein"], "note": "Goodstein treats nondecreasing schedules of bases. This register uses the consecutive bases 2, 3, 4, … and counts operations to the first zero." }
+    ]
+  },
+  {
+    "id": "skewes-1933", "title": "On the Difference π(x) − li(x) (I)",
+    "authors": "Stanley Skewes", "year": 1933, "venue": "Journal of the London Mathematical Society 8, 277–283",
+    "url": "https://doi.org/10.1112/jlms/s1-8.4.277", "pdf": "https://personal.math.ubc.ca/~gerg/teaching/592-Fall2018/papers/1933.Skewes.I.pdf",
+    "passages": [
+      { "at": "Explicit value of x₀, p. 278", "page": 2, "entries": ["skewes"], "note": "The paper prints 10^(10^(10^34)) as an upper bound for a positive value of π(x) − li(x), assuming the Riemann hypothesis." }
+    ]
+  },
+  {
+    "id": "goucher", "title": "Fast-growing functions revisited",
+    "authors": "Adam P. Goucher", "year": 2020, "venue": "Complex Projective 4-Space, author’s research article",
+    "url": "https://cp4space.hatsya.com/2020/07/24/fast-growing-functions-revisited/",
+    "passages": [
+      { "at": "Theorem 1", "entries": ["goucherTreeBound", "weakTree", "tree/3"], "note": "Iterate the one-label tree function to define f(n), then apply f five times to 8. The resulting length is smaller than TREE(3)." },
+      { "at": "Theorem 4", "entries": ["tree/3", "goucherGraphBound", "sscg/3"], "note": "The three-extra-vertex graph construction exceeds TREE iterated from 3 a total of TREE(TREE(3)) times." },
+      { "at": "Proof of Theorem 4, graph sequence H₁, H₂, …", "entries": ["subcubicSequenceBound", "sscg/2"], "note": "The two-extra-vertex witness has length 2^(3 · 2^95) − 9." }
+    ]
+  },
+  {
+    "id": "friedman-tree", "title": "Sigma01/optimal/size",
+    "authors": "Harvey Friedman", "year": 2006, "venue": "Foundations of Mathematics, author’s research note 273",
+    "url": "https://fomarchive.ugent.be/2006-March/010279.html",
+    "passages": [
+      { "at": "Definition of TREE[k]", "entries": ["tree", "tree/3"], "note": "The number of labels varies with k. Tree i may have at most i vertices, with i starting at one." }
+    ]
+  },
+  {
+    "id": "friedman-four-letters", "title": "n(3) < Graham’s number < n(4) < TREE[3]",
+    "authors": "Harvey Friedman", "year": 2006, "venue": "Foundations of Mathematics, author’s research note, March 29",
+    "url": "https://fomarchive.ugent.be/2006-March/010290.html",
+    "passages": [
+      { "at": "Opening hierarchy definition and concluding four-letter comparison", "entries": ["friedmanFourBound", "friedmanN/3", "friedmanN/4", "graham", "tree/3"], "note": "Friedman compares the word problem with Graham’s number and TREE(3). His explicit lower bound for four letters iterates the diagonal A from one." }
+    ]
+  },
+  {
+    "id": "friedman-subcubic", "title": "Subcubic Graph Numbers",
+    "authors": "Harvey Friedman", "year": 2006, "venue": "Foundations of Mathematics, author’s research note 274",
+    "url": "https://fomarchive.ugent.be/2006-April/010305.html",
+    "passages": [
+      { "at": "Definition of SSCG(k), Theorem 2 and concluding comparison", "entries": ["sscg", "sscg/13", "tree/3"], "note": "Simple graphs of maximum degree three and a growing vertex budget define SSCG. The author compares SSCG(13) with TREE(3)." }
+    ]
+  }
+]

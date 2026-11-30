@@ -21,10 +21,10 @@ async function start() {
     return response.json();
   };
   const extra = (file: string) => graphQuery ? null : read(file).catch(() => null);
-  const [g, credits, wanted, reviews, handoffs] = await Promise.all([
-    read(graph), extra("credits.json"), extra("wanted.json"), extra("source-reviews.json"), extra("handoffs.json"),
+  const [g, credits, wanted, reviews, handoffs, papers] = await Promise.all([
+    read(graph), extra("credits.json"), extra("wanted.json"), extra("source-reviews.json"), extra("handoffs.json"), extra("papers.json"),
   ]);
-  const model = buildRegister(g, credits, wanted, reviews, handoffs);
+  const model = buildRegister(g, credits, wanted, reviews, handoffs, papers);
   const paths = documentPaths(model);
   const href = (value: string) => publicHref(value, paths, graphQuery);
   const navigate = (to: string) => {

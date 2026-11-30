@@ -8,9 +8,10 @@ import credits from "../credits.json";
 import wanted from "../wanted.json";
 import reviews from "../source-reviews.json";
 import handoffs from "../handoffs.json";
+import papers from "../papers.json";
 import template from "./document.html?raw";
 
-const model = buildRegister(graph, credits, wanted, reviews, handoffs);
+const model = buildRegister(graph, credits, wanted, reviews, handoffs, papers);
 const paths = documentPaths(model);
 
 export function getPrerenderPaths() {

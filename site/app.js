@@ -1,3 +1,4 @@
+import { createPaperPages } from "./paper-pages.js";
 import * as researchHandoffs from "./handoffs.js";
 import { REPO, short } from "./register.js";
 import { createCreditPages, monthUTC } from "./credit-pages.js";
@@ -954,6 +955,7 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
           el("code", { class: "exact-value" }, leanExpr(n)),
           finite ? el("p", {}, el("a", { href: theoremHref(finite.decl) }, status(finite.status,
             finite.status === "proved" ? "Proved finite in Lean" : "Finiteness stated in the literature"))) : null),
+        numberPapers(key, argument),
         edges.length ? sheet("Theorems and claims about this value", edgeTable(edges)) : null,
         sheet("Compare with other numbers", versusList(C)),
       ],
@@ -973,7 +975,7 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
     const main = [];
     main.push(sheet("About", el("div", { class: "prose" }, h.doc ? prose(h.doc) : el("p", { class: "muted" }, "Nobody has written a description yet. It goes in the docstring of the definition."))));
     main.push(sheet("Definition", codeBlock(withoutDoc(h.code), { caption: `${h.file}:${h.line}`, href: fileUrl(h) })));
-    main.push(sourceReviewPanel(h.decl));
+    main.push(numberPapers(key), sourceReviewPanel(h.decl));
 
     if (!isFn && C) {
       main.push(sheet(isBig() ? `${h.title} and its closest neighbours` : `${h.title} against every other number`, versusList(C),
@@ -1539,6 +1541,8 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
         if (n.natArg != null) items.push({ type: "Number", title: n.title, sub: short(n.head), href: nodeHref(n), hay: fold(n.title + " " + n.id) });
       }
       for (const item of items) byName.set(fold(item.title), item);
+      for (const paper of M.papers) items.push({ type: "Paper", title: paper.title, sub: paper.authors + " · " + paper.year,
+        href: "#/papers/" + paper.id, hay: fold([paper.title, paper.authors, paper.year, paper.venue, ...paper.passages.map((p) => p.at)].join(" ")) });
       for (const p of M.credits.people) items.push({ type: "Person", title: "@" + p.login, sub: count(p.theorems + p.numbers + p.claims + (p.lemmas || 0) + (p.reviews || 0) + (p.handoffs || 0), "contribution"), href: personHref(p.login), hay: fold(p.login) });
       for (const p of M.research) for (const n of p.handoffs) items.push({ type: "Handoff", title: n.title, sub: p.title, href: n.page, hay: fold(p.title + " " + n.title + " " + n.finding) });
       for (const p of M.research) items.push({ type: "Research", title: p.title, sub: "research plan", href: researchHref(p.name), hay: fold(p.title + " research " + p.name) });
@@ -1588,6 +1592,7 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
     let view;
     if (!page) view = homePage();
     else if (page === "numbers") view = numbersPage(a);
+    else if (page === "papers" && !b) view = papersPage(a);
     else if (page === "n" && a) view = b ? valuePage(a, b) : numberPage(a);
     else if (page === "research" && a) view = researchPage(a);
     else if (page === "handoff" && a) view = handoffPage(a);
@@ -1612,5 +1617,6 @@ export function createViews({ document, model: M, origin, href, navigate = (url)
     fmt, count, day, relSym, edgeText, fileUrl, headHref, theoremHref, personLink,
     creditOf, commitLink, toolOf, copyButton, notFound,
   });
+  const { numberPapers, papersPage } = createPaperPages({ M, el, nm, pageHead, sheet, notFound });
   return { pageView, setupSearch };
 }
