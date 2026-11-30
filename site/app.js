@@ -126,7 +126,8 @@ const isBig = () => M.classes.length > SMALL;
 const T = (id) => (M.byId.get(id) ? M.byId.get(id).title : id);
 const headHref = (decl) => `#/n/${enc(short(decl))}`;
 const theoremHref = (decl) => `#/t/${enc(short(decl))}`;
-const nodeLink = (n, text) => (n && n.head ? el("a", { href: headHref(n.head) }, nm(text || n.title)) : el("span", {}, nm(text || (n ? n.title : ""))));
+const nodeHref = (n) => n.natArg == null ? headHref(n.head) : headHref(n.head) + "/" + enc(n.id.slice(n.head.length + 1));
+const nodeLink = (n, text) => (n && n.head ? el("a", { href: nodeHref(n) }, nm(text || n.title)) : el("span", {}, nm(text || (n ? n.title : ""))));
 const leanExpr = (n) => (n.lit != null ? `(${n.title} : ℕ∞)` : n.natArg != null ? `${short(n.head)} ${n.natArg}` : short(n.head));
 const leanName = (n) => (n.lit != null ? n.title : n.natArg != null ? `${short(n.head)}_${n.natArg}` : short(n.head));
 const theoremsIn = (steps) => [...new Set(steps.filter((s) => s.decl).map((s) => s.decl))];
@@ -354,12 +355,17 @@ function verdict(A, B) {
     const src = steps.map((s) => s.edge && !s.proved && s.edge.source).find(Boolean);
     return el("div", { class: "verdict claimed" }, big, status("claimed", "Claimed in the literature, not proved here"),
       steps.length > 1 ? chainLine(info.lo[0].id, steps) : null,
-      el("p", {}, src ? `Stated by ${src}. ` : "", "Lean has not checked it. A proof turns the claim into a theorem."),
+      el("p", {}, src ? ["Stated by ", literatureLink(src), ". "] : "", "Lean has not checked it. A proof turns the claim into a theorem."),
       el("div", { class: "go" }, el("a", { class: "btn signal", href: M.pairHref(A, B) }, "Prove it →")));
   }
   return el("div", { class: "verdict" }, big, status("proved", n ? `Proved in Lean, from ${count(n, "theorem")}` : "Proved by arithmetic"),
     steps.length ? chainLine(info.lo[0].id, steps) : null,
     el("div", { class: "go" }, el("a", { class: "btn ghost small", href: M.pairHref(A, B) }, "Read the proof path →")));
+}
+
+function literatureLink(source) {
+  const cite = source.match(/^(.+?)[.]? (https?:\/\/\S+)$/);
+  return cite ? el("a", { href: cite[2], rel: "noopener" }, cite[1]) : source;
 }
 
 function comparator() {
@@ -389,8 +395,10 @@ function comparator() {
     set(t.A, t.B);
   };
 
-  const g1 = M.classOf.get("Googology.googol"), g2 = M.classOf.get("Googology.graham");
-  if (g1 && g2 && g1 !== g2) set(g1, g2);
+  const graham = M.classOf.get("Googology.graham"), tree = M.classOf.get("Googology.tree 3");
+  const googol = M.classOf.get("Googology.googol");
+  if (graham && tree && graham !== tree) set(graham, tree);
+  else if (googol && graham && googol !== graham) set(googol, graham);
   else if (M.chain.length > 1) set(M.chain[0], M.chain[M.chain.length - 1]);
   else if (M.classes.length > 1) set(M.classes[0], M.classes[1]);
 
@@ -504,7 +512,7 @@ function ladderView(shown, floats, inGap) {
     const claimed = [];
     if (q.lo !== p.lo && q.lo != null) claimed.push(boundText(q.lo));
     if (q.hi !== p.hi && q.hi != null) claimed.push(boundText(q.hi));
-    const href = F[0].head ? headHref(F[0].head) : null;
+    const href = F[0].head ? nodeHref(F[0]) : null;
     ladder.append(el(href ? "a" : "div", { class: "dim" + (p.hi == null ? " no-top" : "") + (p.lo == null ? " no-bot" : ""), href, style: `grid-column:${lane + 2}; grid-row:${sp.start} / ${sp.end}` },
       p.hi != null ? el("i", { class: "cap t" }) : null, p.lo != null ? el("i", { class: "cap b" }) : null,
       el("span", { class: "text" }, el("b", {}, nm(F.map((n) => n.title).join(" = "))),
@@ -824,7 +832,13 @@ function numbersPage(key) {
   const fam = key ? fams.find((f) => f.key === key) : null;
   if (key && !fam) return notFound(`There is no family called “${key}”.`);
   const hay = new Map();
-  const text = (h) => { if (!hay.has(h)) hay.set(h, M.fold(`${h.title} ${h.decl} ${plain(h.doc)}`)); return hay.get(h); };
+  const text = (h) => {
+    if (!hay.has(h)) {
+      const values = h.kind === "fn" ? M.valuesOfHead(h.decl).map((n) => n.title).join(" ") : "";
+      hay.set(h, M.fold(`${h.title} ${h.decl} ${plain(h.doc)} ${values}`));
+    }
+    return hay.get(h);
+  };
   const size = (h) => { const C = h.kind !== "fn" && M.classOf.get(h.decl); return C ? C.ix : -1; };
   const state = { q: "", kind: null, place: null, family: fam ? fam.module : null, sort: "big" };
   const out = el("div");
@@ -909,6 +923,28 @@ function sourceReviewPanel(decl) {
         el("a", { href: review.evidence, rel: "noopener" }, "Review evidence"))] : null);
 }
 
+function valuePage(key, argument) {
+  const h = M.headShort.get(key);
+  const n = h && M.byId.get(h.decl + " " + argument);
+  if (h?.kind !== "fn" || n?.natArg == null) return notFound("This function value has no entry in the graph.");
+  const C = M.classOf.get(n.id);
+  const edges = M.edgesOfHead(h.decl).filter((e) => e.lhs === n.id || e.rhs === n.id);
+  const finite = M.finiteOf(n.id);
+  return {
+    title: n.title + " · Googology", nav: "numbers",
+    nodes: [
+      pageHead([el("a", { href: "#/numbers" }, "Numbers"), el("a", { href: headHref(h.decl) }, nm(h.title))], nm(n.title),
+        doc(firstSentence(h.doc))),
+      sheet("Definition", el("p", {}, "The value of ", el("a", { href: headHref(h.decl) }, nm(h.title)), " at ", argument, "."),
+        el("code", {}, leanExpr(n)),
+        finite ? el("p", {}, el("a", { href: theoremHref(finite.decl) }, status(finite.status,
+          finite.status === "proved" ? "Proved finite in Lean" : "Finiteness stated in the literature"))) : null),
+      edges.length ? sheet("Theorems and claims about this value", edgeTable(edges)) : null,
+      sheet("Compare with other numbers", versusList(C)),
+    ],
+  };
+}
+
 function numberPage(key) {
   const h = M.headShort.get(key);
   if (!h) return notFound(`There is no number called “${key}” in the register.`);
@@ -935,7 +971,7 @@ function numberPage(key) {
       const D = M.classOf.get(n.id);
       const same = D.filter((x) => x.id !== n.id);
       return el("tr", {},
-        el("td", { class: "stmt" }, nm(n.title), same.length ? el("span", { class: "muted" }, " = ", same.map((x, i) => [i ? " = " : null, nodeLink(x)])) : null),
+        el("td", { class: "stmt" }, nodeLink(n), same.length ? el("span", { class: "muted" }, " = ", same.map((x, i) => [i ? " = " : null, nodeLink(x)])) : null),
         el("td", {}, boundList(D, M.nearestBelow(D), "nothing yet", 4)),
         el("td", {}, boundList(D, M.nearestAbove(D), "nothing yet", 4)));
     }, 30) : el("p", { class: "empty" }, "No value of this function appears in a comparison yet.")));
@@ -1267,7 +1303,7 @@ function pairPage(aId, bId) {
       cmdLine(isClaim && claim ? `Read ${JOIN} and prove ${short(claim.decl)}.` : `Read ${JOIN} and determine the comparison between ${leanExpr(lo)} and ${leanExpr(hi)}. Prove the direction that holds.`)),
     sheet("Details", el("dl", { class: "facts" },
       el("dt", {}, "Status"), el("dd", {}, isClaim ? status("claimed") : status("open", "Open, not compared")),
-      isClaim ? [el("dt", {}, "Source"), el("dd", {}, claim && claim.source ? claim.source : "follows from other claims")] : null,
+      isClaim ? [el("dt", {}, "Source"), el("dd", {}, claim && claim.source ? literatureLink(claim.source) : "follows from other claims")] : null,
       claim ? [el("dt", {}, "Lean name"), el("dd", {}, el("a", { href: theoremHref(claim.decl) }, el("code", {}, short(claim.decl))))] : null)),
     numbers,
   ];
@@ -1360,7 +1396,7 @@ function theoremPage(key) {
       creditFacts(e.decl, "Proved by"),
       el("dt", {}, "Source file"), el("dd", {}, el("a", { href: fileUrl(e), rel: "noopener" }, `${e.file}:${e.line}`)),
       el("dt", {}, "Axioms"), el("dd", {}, e.axioms.length ? e.axioms.map((a, i) => [i ? ", " : null, el("code", {}, a)]) : "none"),
-      e.source ? [el("dt", {}, "Stated by"), el("dd", {}, e.source)] : null,
+      e.source ? [el("dt", {}, "Stated by"), el("dd", {}, literatureLink(e.source))] : null,
       el("dt", {}, "About"), el("dd", {}, ends.map((n, i) => [i ? ", " : null, nodeLink(n)])))),
   ];
   return {
@@ -1504,9 +1540,14 @@ function setupSearch() {
   // The index is made when the search is first opened. It holds the numbers, the theorems, the
   // claims and the open pairs worth the most; the open pairs of one number are on its own page.
   let items = null;
+  const byName = new Map();
   const index = () => {
     items = [];
     for (const h of M.g.heads) items.push({ type: h.kind === "fn" ? "Function" : "Number", title: h.title, sub: short(h.decl), href: headHref(h.decl), hay: fold(`${h.title} ${h.decl} ${plain(h.doc)}`) });
+    for (const n of M.nums) {
+      if (n.natArg != null) items.push({ type: "Number", title: n.title, sub: short(n.head), href: nodeHref(n), hay: fold(n.title + " " + n.id) });
+    }
+    for (const item of items) byName.set(fold(item.title), item);
     for (const p of M.credits.people) items.push({ type: "Person", title: "@" + p.login, sub: count(p.theorems + p.numbers + p.claims + (p.lemmas || 0) + (p.reviews || 0) + (p.handoffs || 0), "contribution"), href: personHref(p.login), hay: fold(p.login) });
     for (const p of M.research) for (const n of p.handoffs) items.push({ type: "Handoff", title: n.title, sub: p.title, href: n.page, hay: fold(p.title + " " + n.title + " " + n.finding) });
     for (const p of M.research) items.push({ type: "Research", title: p.title, sub: "research plan", href: researchHref(p.name), hay: fold(p.title + " research " + p.name) });
@@ -1518,8 +1559,12 @@ function setupSearch() {
   let shown = [], at = 0;
   const draw = () => {
     const ts = terms(input.value);
-    shown = [];
-    for (const x of items) { if (ts.every((t) => x.hay.includes(t))) { shown.push(x); if (shown.length === 12) break; } }
+    const exact = byName.get(fold(input.value.trim()));
+    shown = exact ? [exact] : [];
+    for (const x of items) {
+      if (x !== exact && ts.every((t) => x.hay.includes(t))) shown.push(x);
+      if (shown.length === 12) break;
+    }
     at = 0;
     ul.replaceChildren(...(shown.length
       ? shown.map((x, i) => el("li", { role: "option", "aria-selected": i === 0 ? "true" : "false" }, el("a", { href: x.href }, tag(x.type), el("span", { class: "t" }, nm(x.title)), el("code", {}, x.sub))))
@@ -1565,7 +1610,7 @@ function route() {
   let view;
   if (!page) view = homePage();
   else if (page === "numbers") view = numbersPage(a);
-  else if (page === "n" && a) view = numberPage(a);
+  else if (page === "n" && a) view = b ? valuePage(a, b) : numberPage(a);
   else if (page === "research" && a) view = researchPage(a);
   else if (page === "handoff" && a) view = handoffPage(a);
   else if (page === "scale" || page === "map" || page === "ladder") view = page === "scale" ? scalePage(a, b) : scalePage();
