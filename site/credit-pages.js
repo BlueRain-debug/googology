@@ -19,7 +19,8 @@ export function createCreditPages({
   const contributorLinks = c => authorsOf(c).length
     ? authorsOf(c).flatMap((login, i) => [i ? ", " : null, personLink(login)]) : "Account unconfirmed";
   const evidenceLink = c => c.review ? el("a",{href:c.review},"Priority review") : el("a", { href: creditHref(c.commit) }, "Contribution record");
-  const archivedLink = rev => REPO + "/releases/tag/proofs-" + rev;
+  const timestamped = import.meta.env?.VITE_PROOF_ARCHIVE === "timestamped";
+  const archivedLink = rev => REPO + "/releases/tag/" + (timestamped ? "timestamp-" : "proofs-") + rev;
   function proofLink(decl, rev) {
     const edge = M.edgeOf.get(decl);
     return edge ? el("a", { href: theoremHref(decl) }, nm(edgeText(edge))) :
@@ -160,7 +161,7 @@ export function createCreditPages({
       creditedProof ? sheet("Citation and verification", citation ? [
         el("p",{},contributorLinks(c),". ",nm(edgeText(e)),". Googology."),
         el("div",{class:"actions"},Object.assign(copyButton(citation,"Copy citation"),{className:"btn ghost small"}),
-          el("a",{class:"btn ghost small",href:archive},"Signed proof archive ↗")),
+          el("a",{class:"btn ghost small",href:archive},timestamped ? "Timestamped proof archive ↗" : "Signed proof archive ↗")),
         el("p",{class:"fine"},el("a",{href:fileUrl(e)},"Exact source")," · Lean "+M.g.lean+" · "+M.g.revision.slice(0,12))] :
         el("p",{class:"fine"},"A committed build supplies the versioned citation.")) : null,
       c?.uses?.length ? sheet("Builds on these proofs",links(c.uses)) : null,

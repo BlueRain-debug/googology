@@ -216,6 +216,20 @@ gh attestation verify proof-register.tar.gz --repo yhay81/googology \
   --source-digest "$revision" --bundle proof-register.sigstore.json
 ```
 
+An independently timestamped edition can also be published with
+`./scripts/deploy-site.sh --timestamped`. Its theorem pages link directly to the release
+tagged `timestamp-<commit>`. The archive contains `source.bundle` with the Git history and
+three JSON indexes. The publisher rebuilds the register, verifies the archived Git objects and
+compares every index before deployment. DigiCert signs a SHA-256 timestamp of the archive.
+That receipt establishes when the bytes existed. The GitHub submission evidence identifies
+the contributors, and Lean checks the mathematical content.
+
+```sh
+openssl ts -verify -data proof-register.tar.gz -in proof-register.tsr -CAfile /etc/ssl/cert.pem
+tar -xzf proof-register.tar.gz
+git clone source.bundle googology
+```
+
 The workflow needs two repository secrets: `CLOUDFLARE_API_TOKEN` (a token
 made from Cloudflare's "Edit Cloudflare Workers" template, limited to the account and to the zone
 `googology.org`) and `CLOUDFLARE_ACCOUNT_ID`. If either is missing, the build reports that
