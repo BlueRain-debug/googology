@@ -36,6 +36,18 @@ threes, and 256 is above `3↑↑2 = 27`. -/
 theorem tetr3_le_mega : tetr3 258 ≤ mega :=
   Nat.cast_le.mpr arrow3_two_le_polygon_two_two
 
+private theorem lt_of_odd_even_bound {a b : ℕ} (bound : a ≤ b) (ha : Odd a) (hb : Even b) :
+    a < b := by
+  apply lt_of_le_of_ne bound
+  rintro rfl
+  exact (Nat.not_even_iff_odd.mpr ha) hb
+
+/-- The tower of 258 threes is odd and the mega is even, so its lower bound is strict. -/
+@[googol_edge]
+theorem tetr3_lt_mega : tetr3 258 < mega :=
+  Nat.cast_lt.mpr (lt_of_odd_even_bound arrow3_two_le_polygon_two_two
+    (arrow3_succ_odd 1 258) (polygon_pos_even 2 2 ⟨by decide, by decide⟩).2)
+
 /-- The mega is below `3↑↑259`: each triangle adds only one level, and the square of 256 is below
 `3↑↑3`. Together with `tetr3_le_mega` this places the mega between two neighbouring towers. -/
 @[googol_edge]
@@ -51,6 +63,12 @@ pentation. -/
 @[googol_edge]
 theorem pent3_le_megiston : pent3 11 ≤ megiston :=
   Nat.cast_le.mpr arrow3_three_le_polygon_two_ten
+
+/-- The lower bound `3↑↑↑11` is odd and the megiston is even, so they cannot be equal. -/
+@[googol_edge]
+theorem pent3_lt_megiston : pent3 11 < megiston :=
+  Nat.cast_lt.mpr (lt_of_odd_even_bound arrow3_three_le_polygon_two_ten
+    (arrow3_succ_odd 2 11) (polygon_pos_even 2 10 ⟨by decide, by decide⟩).2)
 
 /-- The megiston is below `3↑↑↑12`. Together with `pent3_le_megiston` this places the megiston
 between two neighbouring levels of pentation. -/

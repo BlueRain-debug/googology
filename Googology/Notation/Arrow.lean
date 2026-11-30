@@ -2,6 +2,7 @@ import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 import Mathlib.Order.Monotone.Basic
+import Mathlib.Algebra.Ring.Parity
 
 /-!
 # Arrow notation and the Graham sequence
@@ -33,6 +34,19 @@ theorem arrow3_succ_succ (m y : ℕ) : arrow3 (m + 1) (y + 1) = arrow3 m (arrow3
   simp [arrow3, arrow]
 
 theorem arrow3_one (y : ℕ) : arrow3 1 y = 3 ^ y := arrow_one 3 y
+
+/-- A base of three and at least one up-arrow always give an odd number. -/
+theorem arrow3_succ_odd (k : ℕ) : ∀ n : ℕ, Odd (arrow3 (k + 1) n) := by
+  induction k with
+  | zero =>
+    intro n
+    rw [arrow3_one]
+    exact (show Odd (3 : ℕ) by decide).pow
+  | succ k ih =>
+    intro n
+    cases n with
+    | zero => rw [arrow3_succ_zero]; exact ⟨0, by decide⟩
+    | succ n => rw [arrow3_succ_succ]; exact ih _
 
 theorem three_mul_le_arrow3 : ∀ k w, 3 * w ≤ arrow3 k w
   | 0, w => by simp
