@@ -1,6 +1,12 @@
 {
   "about": "Numbers and functions that the literature names and that have no definition in the Lean library yet. Each one is a task: define it under Googology/Catalog with @[googol_node], with its source in the docstring. \"name\" is the suggested Lean name; defined entries leave the wanted list. Research plans stay visible after definition. \"needs\" says what the definition takes: \"library\" (what Googology/Notation already has), \"notation\" (a new notation, a recursive definition), \"theory\" (proving finiteness needs a theorem) or \"semantics\" (a formal model of a language or of machines). A person decides which numbers get on this list: propose one in an issue (https://github.com/yhay81/googology/issues/new?template=number.yml). A pull request that defines a number leaves this file as it is.",
   "wanted": [
+    { "name": "weakTree", "title": "Kruskal’s weak tree function", "kind": "fn", "needs": "theory",
+      "about": "Use a single vertex label and allow i+n vertices in tree i. Mark Giroux gives an explicit lower bound at n = 3.",
+      "source": "Mark Giroux, A Lower Bound for Kruskal’s Weak Tree Function tree(3), Definition 4", "url": "https://arxiv.org/abs/2601.19658" },
+    { "name": "friedmanFourBound", "title": "Friedman’s iterated bound for n(4)", "kind": "num", "needs": "notation",
+      "about": "Iterate Friedman’s diagonal A exactly A(187196) times from one, using his four-letter lower-bound construction.",
+      "source": "Harvey Friedman, n(3) < Graham’s number < n(4) < TREE[3] (2006)", "url": "https://fomarchive.ugent.be/2006-March/010290.html" },
     { "name": "friedmanM", "title": "Friedman’s binary block function m(k)", "kind": "fn", "needs": "theory",
       "about": "Longest binary word when comparisons of blocks from i to 2i begin at position k.",
       "source": "Harvey Friedman, Long Finite Sequences (2001)", "url": "https://doi.org/10.1006/jcta.2000.3154" },
