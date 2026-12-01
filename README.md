@@ -132,7 +132,7 @@ first text query. The build regenerates the index from the published HTML, and t
 of names and open comparisons from the same edition. A local test graph uses its own catalog.
 Run the build again after editing a passage to refresh the full-text index used by the dev server.
 
-Use Node 24.22 or later in the 24.x line, or Node 26.12 or newer.
+Use the Node.js 26 LTS version pinned in `.node-version` to match CI.
 
 ```
 ./scripts/build-site.sh

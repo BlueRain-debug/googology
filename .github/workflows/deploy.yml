@@ -30,7 +30,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
-          node-version: 24.22.1
+          node-version-file: .node-version
           cache: npm
           cache-dependency-path: site/package-lock.json
 
@@ -168,6 +168,11 @@ jobs:
           else
             echo 'A newer revision is on main. This edition is available in its signed archive.' >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - uses: actions/setup-node@v7
+        if: steps.current.outputs.publish == 'true'
+        with:
+          node-version-file: .node-version
 
       - name: Publish checked files to Cloudflare
         if: steps.current.outputs.publish == 'true'
