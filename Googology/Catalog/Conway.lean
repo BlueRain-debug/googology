@@ -96,6 +96,15 @@ private theorem conway_two (n : ℕ) : conwayRow 3 3 1 (n + 1) = nextArrow^[n] 2
   have h : 27 + 9 * 26 ≤ row 27 := gain 26
   omega
 
+/-- Pentation at twelve passes `g₁`, Graham's number and the upper four-term chain. -/
+@[googol_edge]
+theorem pent3_12_lt_chain3333 : pent3 12 < chain3333 := by
+  have hg : grahamG 1 < graham := by
+    rw [graham_eq_grahamG]
+    exact grahamG_strictMono (by norm_num : 1 < 64)
+  exact pent3_twelve_lt_grahamG_one.trans
+    (hg.trans (graham_lt_chainUpper.trans chainUpper_lt_four_threes))
+
 @[googol_edge] theorem chainLower_finite : chainLower ≠ ⊤ := ENat.natCast_ne_top _
 @[googol_edge] theorem chainUpper_finite : chainUpper ≠ ⊤ := ENat.natCast_ne_top _
 @[googol_edge] theorem chain3333_finite : chain3333 ≠ ⊤ := ENat.natCast_ne_top _
