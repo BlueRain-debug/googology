@@ -1,4 +1,4 @@
-import Googology.Catalog.Graham
+import Googology.Catalog.Bowers
 import Mathlib.Logic.Function.Iterate
 import Mathlib.Order.Iterate
 
@@ -71,6 +71,14 @@ private theorem conway_two (n : ℕ) : conwayRow 3 3 1 (n + 1) = nextArrow^[n] 2
   apply Nat.cast_lt.mpr
   rw [conway_two 64, graham_iter]
   exact nextArrow_strict.iterate 64 (by decide : 4 < 27)
+
+/-- The tridecal is below `g₂`, hence below Graham's number and the upper Conway chain. -/
+@[googol_edge]
+theorem tridecal_lt_chainUpper : tridecal < chainUpper := by
+  have h : tridecal < graham := by
+    rw [graham_eq_grahamG]
+    exact (tridecal_lt_grahamG_two).trans (grahamG_strictMono (by norm_num : 2 < 64))
+  exact h.trans graham_lt_chainUpper
 
 @[googol_edge] theorem chainUpper_lt_four_threes : chainUpper < chain3333 := by
   apply Nat.cast_lt.mpr
