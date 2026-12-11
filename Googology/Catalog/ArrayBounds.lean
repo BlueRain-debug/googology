@@ -64,6 +64,13 @@ private theorem ten_rank_strict {b : ℕ} (hb : 3 ≤ b) : StrictMono (fun k => 
 @[googol_edge] theorem tridecal_lt_boogol : tridecal < boogol :=
   Nat.cast_lt.mpr (ten_rank_strict (by decide : 3 ≤ 10) (by decide : 10 < 100))
 
+/-- The giggol reaches the boogol through the named three-entry arrays. -/
+@[googol_edge]
+theorem giggol_lt_boogol : giggol < boogol :=
+  giggol_lt_gaggol.trans (gaggol_lt_geegol.trans (geegol_lt_gigol.trans
+    (gigol_lt_goggol.trans (goggol_lt_gagol.trans (gagol_lt_tridecal.trans
+      tridecal_lt_boogol)))))
+
 private def tenStep (n : ℕ) := arrow 10 n 10
 
 private theorem three_lt_tenStep (k : ℕ) : arrow3 k 3 < tenStep k :=
