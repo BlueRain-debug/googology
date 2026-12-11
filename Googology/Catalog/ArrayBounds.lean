@@ -175,4 +175,10 @@ the prime from a hundred to ten. -/
   have grow := rankRow_bound 0 ((rankRow 0)^[7] 10) (by omega)
   omega
 
+/-- The tridecal reaches the biggol through the boogol, boogolplex and corporol. -/
+@[googol_edge]
+theorem tridecal_lt_biggol : tridecal < biggol :=
+  tridecal_lt_boogol.trans
+    (boogol_lt_boogolplex.trans (boogolplex_lt_corporol.trans corporol_lt_biggol))
+
 end Googology
