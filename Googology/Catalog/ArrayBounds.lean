@@ -64,6 +64,11 @@ private theorem ten_rank_strict {b : ℕ} (hb : 3 ≤ b) : StrictMono (fun k => 
 @[googol_edge] theorem tridecal_lt_boogol : tridecal < boogol :=
   Nat.cast_lt.mpr (ten_rank_strict (by decide : 3 ≤ 10) (by decide : 10 < 100))
 
+/-- Pentation at twelve is below `g₁`, and the tridecal leads from `g₁` to the boogol. -/
+@[googol_edge]
+theorem pent3_12_lt_boogol : pent3 12 < boogol :=
+  pent3_twelve_lt_grahamG_one.trans (grahamG_one_lt_tridecal.trans tridecal_lt_boogol)
+
 private def tenStep (n : ℕ) := arrow 10 n 10
 
 private theorem three_lt_tenStep (k : ℕ) : arrow3 k 3 < tenStep k :=
