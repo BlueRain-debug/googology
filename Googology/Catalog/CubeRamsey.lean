@@ -1,3 +1,4 @@
+import Googology.Catalog.Arrow
 import Googology.Graph.Attr
 import Googology.Notation.FirstWitness
 import Googology.Notation.BinaryArrow
@@ -111,6 +112,27 @@ def binaryPentation : Fn := fun n => (arrow 2 3 n : ℕ)
 private theorem tower_four : arrow 2 2 4 = 65536 := by
   have step (n : ℕ) : arrow 2 2 (n + 1) = 2 ^ arrow 2 2 n := by rw [arrow, arrow_one]
   norm_num [step, show arrow 2 2 0 = 1 by rw [arrow]]
+
+private theorem tower_five : arrow 2 2 5 = 2 ^ 65536 := by
+  rw [show arrow 2 2 5 = 2 ^ arrow 2 2 4 by rw [arrow, arrow_one], tower_four]
+
+private theorem tetr3_three_lt_tower_five :
+    (tetr3 3 : ℕ∞) < (arrow 2 2 5 : ℕ) := by
+  rw [tetr3_three, tower_five]
+  apply Nat.cast_lt.mpr
+  calc
+    7625597484987 < 2 ^ 43 := by decide
+    _ ≤ 2 ^ 65536 := Nat.pow_le_pow_right (by decide) (by decide)
+
+/-- `tetr3 3 = 7625597484987`, which is below the tower `2^(2^5)` and hence Lipka's bound. -/
+@[googol_edge]
+theorem tetr3_three_lt_lipka : tetr3 3 < lipkaBound := by
+  have h : 5 < arrow 2 2 5138 := calc
+    5 < 65536 := by decide
+    _ = arrow 2 2 4 := tower_four.symm
+    _ ≤ arrow 2 2 5138 := (binaryArrow_strict 2).monotone (by decide)
+  exact tetr3_three_lt_tower_five.trans_le
+    (Nat.cast_le.mpr ((binaryArrow_strict 2).monotone h.le))
 
 @[googol_edge] theorem lipka_lt_lavrov : lipkaBound < lavrovBound := by
   have h : 5138 < arrow 2 2 9 := calc
