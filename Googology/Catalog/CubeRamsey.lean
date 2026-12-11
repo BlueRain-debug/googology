@@ -112,6 +112,24 @@ private theorem tower_four : arrow 2 2 4 = 65536 := by
   have step (n : ℕ) : arrow 2 2 (n + 1) = 2 ^ arrow 2 2 n := by rw [arrow, arrow_one]
   norm_num [step, show arrow 2 2 0 = 1 by rw [arrow]]
 
+private theorem tower_five : arrow 2 2 5 = 2 ^ 65536 := by
+  rw [show arrow 2 2 5 = 2 ^ arrow 2 2 4 by rw [arrow, arrow_one], tower_four]
+
+/-- The busy-beaver value `S(5) = 47176870` is below `2^(2^5)` and hence Lipka's bound. -/
+@[googol_edge]
+theorem busyBeaverSteps_five_lt_lipka : (47176870 : ℕ∞) < lipkaBound := by
+  have h : (47176870 : ℕ∞) < (arrow 2 2 5 : ℕ) := by
+    rw [tower_five]
+    apply Nat.cast_lt.mpr
+    calc
+      47176870 < 2 ^ 26 := by decide
+      _ ≤ 2 ^ 65536 := Nat.pow_le_pow_right (by decide) (by decide)
+  have hh : 5 < arrow 2 2 5138 := calc
+    5 < 65536 := by decide
+    _ = arrow 2 2 4 := tower_four.symm
+    _ ≤ arrow 2 2 5138 := (binaryArrow_strict 2).monotone (by decide)
+  exact h.trans_le (Nat.cast_le.mpr ((binaryArrow_strict 2).monotone hh.le))
+
 @[googol_edge] theorem lipka_lt_lavrov : lipkaBound < lavrovBound := by
   have h : 5138 < arrow 2 2 9 := calc
     5138 < 65536 := by decide
